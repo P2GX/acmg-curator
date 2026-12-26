@@ -65,6 +65,29 @@
         @for (info of groups[groupIndex()].criteria; track info.code) {
             <div class="criterion">
                 <div><strong>{{ info.code }}</strong> {{ info.text }}</div>
+                @if (help[info.code]; as h) {
+                    <details class="help">
+                        <summary>Explain {{ info.code }}</summary>
+                        @for (line of h.apply; track line) {
+                            <p>{{ line }}</p>
+                        }
+                        @if (h.strength) {
+                            <h4>Strength</h4>
+                            <ul>@for (line of h.strength; track line) { <li>{{ line }}</li> }</ul>
+                        }
+                        @if (h.caution) {
+                            <h4>Watch out</h4>
+                            <ul>@for (line of h.caution; track line) { <li>{{ line }}</li> }</ul>
+                        }
+                        <h4>Sources</h4>
+                        <ul>
+                            @for (source of h.sources; track source.url) {
+                                <li><button type="button" (click)="openSource(source.url)">{{ source.label }}</button></li>
+                            }
+                        </ul>
+                        <p class="note">Summary of the guidance as of {{ guidanceDate }}. Expert panel rules take precedence.</p>
+                    </details>
+                }
                 <div class="tiles" role="radiogroup" [attr.aria-label]="info.code + ' status'"
                     [class.benign]="info.code.startsWith('B')">
                     @for (option of options(info); track option.value) {

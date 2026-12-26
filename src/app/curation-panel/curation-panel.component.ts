@@ -9,6 +9,7 @@ import { SpecificationComponent } from '../specification/specification.component
 import { RarityComponent } from '../rarity/rarity.component';
 import { CurationService } from '../services/curation-service';
 import { CriterionInfo, GROUPS } from './criteria';
+import { GUIDANCE_DATE, HELP } from './help';
 import { clinvarResidueUrl, residue } from './residue';
 
 const STRENGTH_LABELS: Record<Strength, string> = {
@@ -41,6 +42,8 @@ export class CurationPanelComponent {
 
   readonly entry = input.required<CuratedVariant>();
   readonly groups = GROUPS;
+  readonly help = HELP;
+  readonly guidanceDate = GUIDANCE_DATE;
   readonly groupIndex = signal(0);
   readonly diseaseId = signal('');
   readonly assessment = signal<Assessment | null>(null);
@@ -50,6 +53,10 @@ export class CurationPanelComponent {
 
   /** e.g. Gln510; undefined if the variant does not change the protein */
   readonly residue = computed(() => residue(this.entry().variant.pHgvs));
+
+  openSource(url: string): void {
+    openUrl(url).catch(error => this.showError(error));
+  }
 
   openResidueSearch(position: string): void {
     openUrl(clinvarResidueUrl(this.entry().variant.symbol, position))

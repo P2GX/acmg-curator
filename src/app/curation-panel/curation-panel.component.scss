@@ -160,3 +160,43 @@ nav button {
 .hint {
   color: #6b7280;
 }
+
+.help {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: #374151;
+
+  summary {
+    cursor: pointer;
+    color: #2563eb;
+  }
+
+  &[open] {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    background: #f8fafc;
+  }
+
+  p,
+  ul {
+    margin: 0.3rem 0;
+  }
+
+  h4 {
+    margin: 0.6rem 0 0;
+    font-size: 0.8rem;
+  }
+
+  button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: #2563eb;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .note {
+    color: #6b7280;
+  }
+}
