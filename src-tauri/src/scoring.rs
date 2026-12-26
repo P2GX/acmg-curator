@@ -64,6 +64,39 @@ fn is_benign(criterion: Criterion) -> bool {
     matches!(criterion, BA1 | BS1 | BS2 | BS3 | BS4 | BP1 | BP2 | BP3 | BP4 | BP5 | BP7)
 }
 
+/// Criteria that count the same evidence twice, or contradict each other.
+/// The points are still added up as entered; the curator decides what to remove.
+fn combination_warnings(met: &BTreeMap<Criterion, Strength>) -> Vec<String> {
+    use Criterion::*;
+    const PAIRS: &[(Criterion, Criterion, &str)] = &[
+        (PVS1, PM4, "do not apply PM4 to a variant that has PVS1"),
+        (PVS1, PP3, "do not count a splicing prediction again in PP3"),
+        (PS2, PM6, "de novo observations share one point total; apply only one code"),
+        (PS3, BS3, "the functional evidence points both ways"),
+        (PP1, BS4, "the segregation evidence points both ways"),
+        (PM2, BS1, "the variant cannot be both too rare and too common"),
+        (PM2, BA1, "the variant cannot be both too rare and too common"),
+    ];
+    let mut warnings: Vec<String> = PAIRS
+        .iter()
+        .filter(|(a, b, _)| met.contains_key(a) && met.contains_key(b))
+        .map(|(a, b, reason)| format!("{a:?} and {b:?} are both met: {reason}"))
+        .collect();
+    let mut cap = |a: Criterion, b: Criterion, most: i32| {
+        if let (Some(x), Some(y)) = (met.get(&a), met.get(&b)) {
+            let total = points(*x) + points(*y);
+            if total > most {
+                warnings.push(format!(
+                    "{a:?} and {b:?} give {total} points; together they should not exceed {most}"
+                ));
+            }
+        }
+    };
+    cap(PP3, PM1, 4);
+    cap(PP1, PP4, 5);
+    warnings
+}
+
 pub fn assess(
     criteria: &BTreeMap<Criterion, Evaluation>,
     spec: Option<&Specification>,
@@ -108,6 +141,7 @@ pub fn assess(
     if stand_alone && met.keys().any(|c| !is_benign(*c)) {
         warnings.push("BA1 is met together with pathogenic evidence".to_string());
     }
+    warnings.extend(combination_warnings(&met));
     Assessment {
         points: total,
         classification,
@@ -157,6 +191,18 @@ mod tests {
     #[test]
     fn no_verdict_without_criteria() {
         assert_eq!(verdict(&BTreeMap::new()), None);
+    }
+
+    #[test]
+    fn warns_about_combinations() {
+        let count = |met: &[(Criterion, Strength)]| run(met).warnings.len();
+        assert_eq!(count(&[(PVS1, VeryStrong), (PM4, Moderate)]), 1);
+        assert_eq!(count(&[(PS2, Strong), (PM6, Moderate)]), 1);
+        assert_eq!(count(&[(PP3, Moderate), (PM1, Moderate)]), 0);
+        assert_eq!(count(&[(PP3, Strong), (PM1, Supporting)]), 1);
+        assert_eq!(count(&[(PP1, Strong), (PP4, Supporting)]), 0);
+        assert_eq!(count(&[(PP1, Strong), (PP4, Moderate)]), 1);
+        assert_eq!(count(&[(PM2, Supporting), (BS1, Strong)]), 1);
     }
 
     #[test]
