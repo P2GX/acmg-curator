@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { Curation, CurationFile, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
+import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -15,6 +15,8 @@ export class CurationService {
   readonly path = signal('');
   /** variantKey of the variant being curated */
   readonly selectedKey = signal('');
+  /** variantKey of the copy number variant being curated */
+  readonly selectedCnvKey = signal('');
 
   async open(): Promise<void> {
     if (this.unsavedChanges.hasUnsavedChanges()) {
@@ -29,6 +31,7 @@ export class CurationService {
     this.file.set(await invoke<CurationFile>('open_curation', { path }));
     this.path.set(path);
     this.selectedKey.set('');
+    this.selectedCnvKey.set('');
     this.unsavedChanges.markSaved();
   }
 
@@ -75,6 +78,66 @@ export class CurationService {
     this.setCurations(key, list => list.filter(c => c.diseaseId !== diseaseId));
     this.unsavedChanges.markDirty();
     return true;
+  }
+
+  cnvCriteria(kind: CnvKind): Promise<CnvCriterion[]> {
+    return invoke<CnvCriterion[]>('cnv_criteria', { kind });
+  }
+
+  async addCnv(symbol: string, kind: CnvKind, description: string, coordinates: Coordinates | null): Promise<void> {
+    const before = this.file().copyNumberVariants ?? [];
+    this.file.set(await invoke<CurationFile>('add_cnv', { symbol, kind, description, coordinates }));
+    const added = this.file().copyNumberVariants?.[before.length];
+    if (added) this.selectCnv(added.variant.variantKey);
+    this.unsavedChanges.markDirty();
+  }
+
+  selectCnv(key: string): void {
+    this.selectedKey.set('');
+    this.selectedCnvKey.set(key);
+  }
+
+  selectVariant(key: string): void {
+    this.selectedCnvKey.set('');
+    this.selectedKey.set(key);
+  }
+
+  async removeCnv(key: string): Promise<void> {
+    const confirmed = await ask('Remove this variant and its curations?', {
+      title: 'Remove variant',
+      kind: 'warning'
+    });
+    if (!confirmed) return;
+    this.file.set(await invoke<CurationFile>('remove_cnv', { key }));
+    this.unsavedChanges.markDirty();
+  }
+
+  /** Stores a copy number variant; the Rust side adds the verdicts. */
+  async updateCnv(entry: CopyNumberVariant): Promise<void> {
+    const key = entry.variant.variantKey;
+    this.setCnv(key, () => entry);
+    this.unsavedChanges.markDirty();
+    const stored = await invoke<CopyNumberVariant>('update_cnv', { entry });
+    // take only the verdicts: the curator may have typed more in the meantime
+    this.setCnv(key, current => ({
+      ...current,
+      curations: current.curations.map(c => ({
+        ...c,
+        verdict: stored.curations.find(s => s.diseaseId === c.diseaseId)?.verdict
+      }))
+    }));
+  }
+
+  fetchDosage(symbol: string): Promise<DosageLookup> {
+    const date = new Date().toLocaleDateString('sv-SE');
+    return invoke<DosageLookup>('fetch_dosage', { symbol, date });
+  }
+
+  private setCnv(key: string, change: (entry: CopyNumberVariant) => CopyNumberVariant): void {
+    this.file.update(file => ({
+      ...file,
+      copyNumberVariants: file.copyNumberVariants?.map(v => v.variant.variantKey === key ? change(v) : v)
+    }));
   }
 
   async fetchEvidence(key: string): Promise<void> {

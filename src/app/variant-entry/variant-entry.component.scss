@@ -79,3 +79,8 @@ tr.selected {
 .disease {
   color: #6b7280;
 }
+
+input.short {
+  min-width: 0;
+  width: 9rem;
+}

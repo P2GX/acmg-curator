@@ -2,6 +2,7 @@
 
 use std::fs;
 
+use crate::cnv;
 use crate::model::{CurationFile, SCHEMA_VERSION};
 use crate::scoring;
 
@@ -15,6 +16,9 @@ pub fn read(path: &str) -> Result<CurationFile, String> {
     // never trust a stored verdict: it follows from the criteria
     for curation in file.variants.iter_mut().flat_map(|v| &mut v.curations) {
         curation.verdict = scoring::verdict(&curation.criteria);
+    }
+    for variant in &mut file.copy_number_variants {
+        cnv::finish(variant)?;
     }
     Ok(file)
 }

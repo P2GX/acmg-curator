@@ -1,3 +1,5 @@
+mod cnv;
+mod dosage;
 mod editing;
 mod evidence;
 mod hgnc;
@@ -12,6 +14,8 @@ mod storage;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
+use cnv::{CnvCriterion, CnvKind, Coordinates, CopyNumberVariant};
+use dosage::DosageLookup;
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
 use rarity::FrequencyRule;
@@ -151,6 +155,83 @@ fn assess(
 }
 
 #[tauri::command]
+fn cnv_criteria(kind: CnvKind) -> Vec<CnvCriterion> {
+    cnv::criteria(kind)
+}
+
+#[tauri::command]
+fn add_cnv(
+    symbol: String,
+    kind: CnvKind,
+    description: String,
+    coordinates: Option<Coordinates>,
+    state: State<'_, AppState>,
+) -> Result<CurationFile, String> {
+    let description = description.trim();
+    if description.is_empty() {
+        return Err("Enter the variant as it was published".to_string());
+    }
+    if coordinates.as_ref().is_some_and(|c| c.chr.trim().is_empty() || c.start >= c.end) {
+        return Err("Give the chromosome, and a start before the end".to_string());
+    }
+    let mut file = state.file()?;
+    let gene = file
+        .genes
+        .get(&symbol)
+        .ok_or_else(|| format!("Look up the gene {symbol} first"))?;
+    let chromosome = coordinates.as_ref().map_or_else(String::new, |c| c.chr.clone());
+    let variant = cnv::new_variant(
+        description,
+        &gene.symbol,
+        &gene.hgnc_id,
+        gene.mane_select.as_deref().unwrap_or_default(),
+        kind,
+        chromosome,
+    )?;
+    if file.copy_number_variants.iter().any(|v| v.variant.variant_key() == variant.variant_key()) {
+        return Err("This variant is already in the file".to_string());
+    }
+    file.copy_number_variants.push(CopyNumberVariant {
+        variant,
+        kind,
+        coordinates,
+        assumed_region: None,
+        dosage: None,
+        curations: Vec::new(),
+    });
+    Ok(file.clone())
+}
+
+/// Replace the entry with the same key, and return it with its new verdicts.
+#[tauri::command]
+fn update_cnv(
+    mut entry: CopyNumberVariant,
+    state: State<'_, AppState>,
+) -> Result<CopyNumberVariant, String> {
+    cnv::finish(&mut entry)?;
+    let mut file = state.file()?;
+    let existing = file
+        .copy_number_variants
+        .iter_mut()
+        .find(|v| v.variant.variant_key() == entry.variant.variant_key())
+        .ok_or("The variant is no longer in the file")?;
+    *existing = entry.clone();
+    Ok(entry)
+}
+
+#[tauri::command]
+fn remove_cnv(key: String, state: State<'_, AppState>) -> Result<CurationFile, String> {
+    let mut file = state.file()?;
+    file.copy_number_variants.retain(|v| v.variant.variant_key() != key);
+    Ok(file.clone())
+}
+
+#[tauri::command]
+async fn fetch_dosage(symbol: String, date: String) -> Result<DosageLookup, String> {
+    dosage::fetch(&symbol, date).await
+}
+
+#[tauri::command]
 fn parse_omim(text: String) -> Result<omim::Disease, String> {
     omim::parse(&text)
 }
@@ -263,6 +344,11 @@ pub fn run() {
             remove_curation,
             assess,
             parse_omim,
+            cnv_criteria,
+            add_cnv,
+            update_cnv,
+            remove_cnv,
+            fetch_dosage,
             fetch_evidence,
             set_frequency_rule,
             suggest,

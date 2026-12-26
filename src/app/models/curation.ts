@@ -27,7 +27,86 @@ export interface CuratedVariant {
   curations: Curation[];
 }
 
+export type CnvKind = 'DEL' | 'DUP';
+
+export interface Coordinates {
+  chr: string;
+  start: number;
+  end: number;
+}
+
+/** Matches src-tauri/src/dosage.rs */
+export interface DosageEntry {
+  id: string;
+  name: string;
+  location: string;
+  haploScore: string;
+  triploScore: string;
+  evaluated: string;
+}
+
+export interface DosageLookup {
+  retrieved: string;
+  gene: DosageEntry | null;
+  regions: DosageEntry[];
+}
+
+/** Matches src-tauri/src/cnv.rs */
+export interface AssumedRegion {
+  id: string;
+  name: string;
+  location: string;
+  haploScore: string;
+  triploScore: string;
+  reason: string;
+  curatorOrcid?: string;
+  date: string;
+}
+
+export interface CnvEvidence {
+  points: number;
+  comment?: string;
+  pmids?: string[];
+}
+
+export interface CnvCuration {
+  diseaseId: string;
+  diseaseLabel: string;
+  evidence: Record<string, CnvEvidence>;
+  comment?: string;
+  curatorOrcid?: string;
+  date?: string;
+  verdict?: Verdict;
+}
+
+export interface CopyNumberVariant {
+  variant: {
+    label: string;
+    geneSymbol: string;
+    transcript: string;
+    hgncId: string;
+    svType: string;
+    chromosome: string;
+    variantKey: string;
+  };
+  kind: CnvKind;
+  coordinates?: Coordinates;
+  assumedRegion?: AssumedRegion;
+  dosage?: DosageLookup;
+  curations: CnvCuration[];
+}
+
+export interface CnvCriterion {
+  code: string;
+  section: number;
+  text: string;
+  default: number;
+  min: number;
+  max: number;
+}
+
 export interface CurationFile {
+  copyNumberVariants?: CopyNumberVariant[];
   specifications?: Record<string, Specification>;
   frequencyRules?: FrequencyRule[];
   schemaVersion: string;

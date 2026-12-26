@@ -33,6 +33,23 @@
                 Validate and add
             </button>
         </form>
+
+        <form (ngSubmit)="addCnv()">
+            <div class="tiles" role="radiogroup" aria-label="Copy number variant type">
+                <span class="tiles__label">Copy number variant:</span>
+                <label class="tile"><input type="radio" name="cnvKind" value="DEL" [(ngModel)]="cnvKind" />Deletion</label>
+                <label class="tile"><input type="radio" name="cnvKind" value="DUP" [(ngModel)]="cnvKind" />Duplication</label>
+            </div>
+            <label>As published
+                <input name="cnvDescription" placeholder="PMP22 duplication" autocomplete="off" [(ngModel)]="cnvDescription" />
+            </label>
+            <label>Chromosome (optional) <input class="short" name="cnvChr" [(ngModel)]="cnvChr" /></label>
+            <label>Start, GRCh38 <input class="short" type="number" name="cnvStart" [(ngModel)]="cnvStart" /></label>
+            <label>End <input class="short" type="number" name="cnvEnd" [(ngModel)]="cnvEnd" /></label>
+            <button type="submit" class="btn-primary" [disabled]="busy() || !cnvDescription.trim()">
+                Add copy number variant
+            </button>
+        </form>
     }
     @if (busy()) {
         <p class="gene">Working …</p>
@@ -48,7 +65,7 @@
             @for (entry of variants(); track entry.variant.variantKey) {
                 <tr [class.selected]="entry.variant.variantKey === curation.selectedKey()">
                     <td><button type="button" class="select"
-                        (click)="curation.selectedKey.set(entry.variant.variantKey)">Curate</button></td>
+                        (click)="curation.selectVariant(entry.variant.variantKey)">Curate</button></td>
                     <td>{{ entry.variant.symbol }}</td>
                     <td>{{ entry.variant.transcript }}</td>
                     <td>{{ entry.variant.hgvs }}</td>
@@ -73,6 +90,46 @@
             }
         </tbody>
     </table>
+}
+
+@if (copyNumberVariants().length) {
+    <table class="card">
+        <thead>
+            <tr><th></th><th>Gene</th><th>Type</th><th>Copy number variant</th><th>Verdict</th><th></th></tr>
+        </thead>
+        <tbody>
+            @for (entry of copyNumberVariants(); track entry.variant.variantKey) {
+                <tr [class.selected]="entry.variant.variantKey === curation.selectedCnvKey()">
+                    <td><button type="button" class="select"
+                        (click)="curation.selectCnv(entry.variant.variantKey)">Curate</button></td>
+                    <td>{{ entry.variant.geneSymbol }}</td>
+                    <td>{{ entry.kind }}</td>
+                    <td>{{ entry.variant.label }}</td>
+                    <td>
+                        @for (item of entry.curations; track item.diseaseId) {
+                            <div>
+                                @if (item.verdict; as v) {
+                                    <strong>{{ v.classification }}</strong> ({{ v.points.toFixed(2) }})
+                                } @else {
+                                    Not evaluated
+                                }
+                                <span class="disease">{{ item.diseaseLabel }}</span>
+                            </div>
+                        } @empty {
+                            –
+                        }
+                    </td>
+                    <td><button type="button" class="remove" (click)="removeCnv(entry.variant.variantKey)">Remove</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (selectedCnv(); as entry) {
+    @for (key of [entry.variant.variantKey]; track key) {
+        <app-cnv-panel [entry]="entry"></app-cnv-panel>
+    }
 }
 
 @if (selected(); as entry) {

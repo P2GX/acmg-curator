@@ -2,13 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NotificationService } from 'ng-hpo-uikit';
 import { CurationPanelComponent } from '../curation-panel/curation-panel.component';
-import { Gene } from '../models/curation';
+import { CnvPanelComponent } from '../cnv-panel/cnv-panel.component';
+import { CnvKind, Gene } from '../models/curation';
 import { CurationService } from '../services/curation-service';
 
 @Component({
   selector: 'app-variant-entry',
   standalone: true,
-  imports: [FormsModule, CurationPanelComponent],
+  imports: [FormsModule, CurationPanelComponent, CnvPanelComponent],
   templateUrl: './variant-entry.component.html',
   styleUrl: './variant-entry.component.scss'
 })
@@ -19,7 +20,15 @@ export class VariantEntryComponent {
   symbol = '';
   transcript = '';
   allele = '';
+  cnvKind: CnvKind = 'DUP';
+  cnvDescription = '';
+  cnvChr = '';
+  cnvStart: number | null = null;
+  cnvEnd: number | null = null;
   readonly gene = signal<Gene | null>(null);
+  readonly copyNumberVariants = computed(() => this.curation.file().copyNumberVariants ?? []);
+  readonly selectedCnv = computed(() =>
+    this.copyNumberVariants().find(v => v.variant.variantKey === this.curation.selectedCnvKey()));
   readonly busy = signal(false);
   readonly variants = computed(() => this.curation.file().variants);
   readonly selected = computed(() =>
@@ -48,6 +57,28 @@ export class VariantEntryComponent {
       this.allele = '';
       this.notificationService.showSuccess('Variant validated and added');
     });
+  }
+
+  addCnv(): Promise<void> {
+    const gene = this.gene();
+    if (!gene) return Promise.resolve();
+    return this.run(async () => {
+      let coordinates = null;
+      if (this.cnvChr.trim() || this.cnvStart !== null || this.cnvEnd !== null) {
+        if (!this.cnvChr.trim() || this.cnvStart === null || this.cnvEnd === null) {
+          throw new Error('Give chromosome, start and end, or leave all three empty');
+        }
+        const chr = `chr${this.cnvChr.trim().replace(/^chr/i, '').toUpperCase()}`;
+        coordinates = { chr, start: this.cnvStart, end: this.cnvEnd };
+      }
+      await this.curation.addCnv(gene.symbol, this.cnvKind, this.cnvDescription, coordinates);
+      this.cnvDescription = this.cnvChr = '';
+      this.cnvStart = this.cnvEnd = null;
+    });
+  }
+
+  removeCnv(key: string): Promise<void> {
+    return this.run(() => this.curation.removeCnv(key));
   }
 
   openFile(): Promise<void> {

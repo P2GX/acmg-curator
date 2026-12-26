@@ -1,0 +1,147 @@
+<h2>{{ entry().variant.geneSymbol }} {{ isGain() ? 'duplication' : 'deletion' }}: {{ entry().variant.label }}</h2>
+<p class="muted">
+    @if (entry().coordinates; as c) {
+        GRCh38 {{ c.chr }}:{{ c.start }}-{{ c.end }}
+    } @else {
+        No coordinates reported
+    }
+    · Scored with the ACMG/ClinGen copy number standard
+    <button type="button" class="link" (click)="openStandard()">(Riggs et al. 2020)</button>
+</p>
+
+<div class="box">
+    <strong>ClinGen dosage sensitivity</strong>
+    @if (entry().dosage; as d) {
+        <span class="muted">retrieved {{ d.retrieved }}</span>
+        <button type="button" class="link" [disabled]="busy()" (click)="lookUp()">Look up again</button>
+        <table>
+            <tr><th></th><th>GRCh38</th><th>{{ sensitivity() }}</th><th></th></tr>
+            @if (d.gene; as g) {
+                <tr><td>Gene {{ g.name }}</td><td>{{ g.location }}</td><td>{{ score(g) }}</td><td></td></tr>
+            } @else {
+                <tr><td colspan="4">ClinGen has not curated this gene.</td></tr>
+            }
+            @for (region of d.regions; track region.id) {
+                <tr>
+                    <td>{{ region.name }} ({{ region.id }})</td>
+                    <td>{{ region.location }}</td>
+                    <td>{{ score(region) }}</td>
+                    <td>
+                        @if (canAssume(region)) {
+                            <button type="button" class="btn-secondary" (click)="propose(region)">Treat as this region</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </table>
+    } @else {
+        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="lookUp()">
+            {{ busy() ? 'Looking up …' : 'Look up ClinGen dosage' }}
+        </button>
+    }
+
+    @if (pending()) {
+        <label>Why the variant is assumed to be this region
+            <textarea name="reason" rows="3" [(ngModel)]="reason"></textarea>
+        </label>
+        <button type="button" class="btn-primary" (click)="assume()">Record assumption</button>
+        <button type="button" class="btn-outline-cancel" (click)="pending.set(null)">Cancel</button>
+    }
+    @if (entry().assumedRegion; as a) {
+        <div class="assumption">
+            <strong>Assumption:</strong> {{ a.reason }}
+            <span class="muted">{{ a.id }}, recorded {{ a.date }}</span>
+            <button type="button" class="link" (click)="removeAssumption()">Remove</button>
+        </div>
+    }
+</div>
+
+<div class="diseases">
+    @for (item of entry().curations; track item.diseaseId) {
+        <button type="button" [class.active]="item === curation()" (click)="diseaseId.set(item.diseaseId)">
+            {{ item.diseaseLabel }} ({{ item.diseaseId }})
+        </button>
+    }
+</div>
+
+<form (ngSubmit)="addDisease()">
+    <label class="paste">Paste from OMIM
+        <input name="omimPaste" placeholder="📋 Paste a phenotype row here" autocomplete="off"
+            (paste)="onOmimPaste($event)" />
+    </label>
+    <label>Disease ID <input name="newDiseaseId" placeholder="OMIM:118220" [(ngModel)]="newDiseaseId" /></label>
+    <label class="wide">Disease name <input name="newDiseaseLabel" [(ngModel)]="newDiseaseLabel" /></label>
+    <button type="submit" class="btn-secondary">Add disease</button>
+</form>
+
+@if (curation(); as current) {
+    <div class="result" aria-live="polite">
+        @if (current.verdict; as v) {
+            <strong>{{ v.classification }}</strong>
+            <span>Score: {{ v.points.toFixed(2) }}</span>
+        } @else {
+            <strong>Not evaluated</strong>
+        }
+        <span class="muted">Pathogenic from 0.99, Likely pathogenic from 0.90, Likely benign from −0.90, Benign from −0.99</span>
+    </div>
+
+    <nav>
+        @for (name of sections; track name; let i = $index) {
+            <button type="button" [class.active]="section() === i + 1" (click)="section.set(i + 1)">
+                {{ i + 1 }}. {{ name }} <small>{{ applied(i + 1) }}</small>
+            </button>
+        }
+    </nav>
+
+    @if (section() === 2 && suggestion() && !evidence('2A')) {
+        <div class="suggestion">
+            Suggested: 2A, 1.00 points · The variant is {{ suggestion() }}.
+            @for (criterion of inSection(2); track criterion.code) {
+                @if (criterion.code === '2A') {
+                    <button type="button" (click)="toggle(criterion, true)">Use</button>
+                }
+            }
+        </div>
+    }
+
+    <!-- tracked by disease, so that no field keeps text from another curation -->
+    @for (disease of [current.diseaseId]; track disease) {
+        @for (criterion of inSection(section()); track criterion.code) {
+            <div class="criterion">
+                <div class="tiles" [class.benign]="criterion.max <= 0 && criterion.min < 0">
+                    <label class="tile">
+                        <input type="checkbox" [checked]="!!evidence(criterion.code)" #on
+                            (change)="toggle(criterion, on.checked)" />
+                        {{ criterion.code }}
+                        <small>{{ criterion.default.toFixed(2) }}</small>
+                    </label>
+                </div>
+                <div>{{ criterion.text }}</div>
+                @if (evidence(criterion.code); as e) {
+                    <div class="details">
+                        <label>Points
+                            @if (criterion.min < criterion.max) {
+                                <input #points type="number" step="0.05" [min]="criterion.min" [max]="criterion.max"
+                                    [value]="e.points" (change)="setPoints(criterion, points)" />
+                                <small>{{ criterion.min }} to {{ criterion.max }}</small>
+                            } @else {
+                                <output>{{ e.points.toFixed(2) }}</output>
+                            }
+                        </label>
+                        <textarea #comment rows="2" placeholder="Comment" [attr.aria-label]="criterion.code + ' comment'"
+                            [value]="e.comment ?? ''"
+                            (input)="setEvidenceComment(criterion.code, comment.value)"></textarea>
+                        <input #pmids placeholder="PMIDs (optional)" [attr.aria-label]="criterion.code + ' PMIDs'"
+                            [value]="e.pmids?.join(', ') ?? ''" (change)="setPmids(criterion.code, pmids.value)" />
+                    </div>
+                }
+            </div>
+        }
+
+        <label class="overall">Overall comment
+            <textarea #overall rows="3" [value]="current.comment ?? ''" (input)="setComment(overall.value)"></textarea>
+        </label>
+    }
+} @else {
+    <p class="muted">Add a disease to start the scoring.</p>
+}
