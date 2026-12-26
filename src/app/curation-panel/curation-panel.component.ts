@@ -19,6 +19,14 @@ const STRENGTH_LABELS: Record<Strength, string> = {
   standAlone: 'Stand-alone'
 };
 
+interface StatusOption {
+  value: string;
+  label: string;
+  note?: string;
+  met?: boolean;
+  firstMet?: boolean;
+}
+
 @Component({
   selector: 'app-curation-panel',
   standalone: true,
@@ -155,7 +163,7 @@ export class CurationPanelComponent {
     }
   }
 
-  options(info: CriterionInfo): { value: string; label: string }[] {
+  options(info: CriterionInfo): StatusOption[] {
     const panel = this.spec()?.criteria[info.code];
     let strengths: Strength[] = info.code === 'BA1' ? ['standAlone']
       : info.code.startsWith('B') ? ['supporting', 'moderate', 'strong']
@@ -165,15 +173,19 @@ export class CurationPanelComponent {
     const chosen = this.statusValue(info.code);
     const extra = chosen && chosen !== 'notMet' && chosen !== 'notApplicable'
       && !strengths.includes(chosen as Strength) ? [chosen as Strength] : [];
+    const met: StatusOption[] = [
+      ...extra.map(s => ({ value: s, label: STRENGTH_LABELS[s], note: 'not allowed' })),
+      ...strengths.map(s => ({
+        value: s,
+        label: STRENGTH_LABELS[s],
+        note: !panel && s === info.defaultStrength ? 'default' : undefined
+      }))
+    ];
     return [
       { value: '', label: 'Not evaluated' },
       { value: 'notMet', label: 'Not met' },
       { value: 'notApplicable', label: 'Not applicable' },
-      ...extra.map(s => ({ value: s, label: `Met: ${STRENGTH_LABELS[s]} (not allowed)` })),
-      ...strengths.map(s => ({
-        value: s,
-        label: `Met: ${STRENGTH_LABELS[s]}${!panel && s === info.defaultStrength ? ' (default)' : ''}`
-      }))
+      ...met.map((option, i) => ({ ...option, met: true, firstMet: i === 0 }))
     ];
   }
 

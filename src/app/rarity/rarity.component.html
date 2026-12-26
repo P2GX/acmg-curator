@@ -24,12 +24,17 @@
 
 @if (editing()) {
     <form (ngSubmit)="submit()">
-        <label>Basis
-            <select name="mode" [(ngModel)]="form.mode">
-                <option value="panel">Thresholds from an expert panel</option>
-                <option value="estimate">Estimate from the disease</option>
-            </select>
-        </label>
+        <div class="wide tiles" role="radiogroup" aria-label="Basis">
+                <span class="tiles__label">Basis:</span>
+                <label class="tile">
+                    <input type="radio" name="mode" value="panel" [(ngModel)]="form.mode" />
+                    Thresholds from an expert panel
+                </label>
+                <label class="tile">
+                    <input type="radio" name="mode" value="estimate" [(ngModel)]="form.mode" />
+                    Estimate from the disease
+                </label>
+            </div>
         <label>BA1 at or above (%)
             <input type="number" step="any" min="0" name="ba1" [(ngModel)]="form.ba1Percent" />
         </label>
@@ -38,12 +43,17 @@
                 <input type="number" step="any" min="0" name="bs1" [(ngModel)]="form.bs1Percent" />
             </label>
         } @else {
-            <label>Inheritance
-                <select name="inheritance" [(ngModel)]="form.inheritance">
-                    <option value="dominant">Autosomal dominant</option>
-                    <option value="recessive">Autosomal recessive</option>
-                </select>
-            </label>
+            <div class="wide tiles" role="radiogroup" aria-label="Inheritance">
+                <span class="tiles__label">Inheritance:</span>
+                <label class="tile">
+                    <input type="radio" name="inheritance" value="dominant" [(ngModel)]="form.inheritance" />
+                    Autosomal dominant
+                </label>
+                <label class="tile">
+                    <input type="radio" name="inheritance" value="recessive" [(ngModel)]="form.inheritance" />
+                    Autosomal recessive
+                </label>
+            </div>
             <label>Prevalence: 1 in
                 <input type="number" step="any" min="1" name="oneIn" [(ngModel)]="form.oneIn" />
             </label>

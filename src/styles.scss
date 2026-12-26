@@ -238,3 +238,88 @@
 
 
 
+
+/* a row of clickable tiles that works as a group of radio buttons */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  --tile-colour: #b91c1c;
+  --tile-tint: #fef2f2;
+
+  &.benign {
+    --tile-colour: #15803d;
+    --tile-tint: #f0fdf4;
+  }
+}
+
+.tiles__label {
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.tiles .tile {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  background: white;
+  font-size: 0.85rem;
+  color: #374151;
+  cursor: pointer;
+
+  /* hidden from sight, still reachable with the keyboard */
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  small {
+    color: #9ca3af;
+  }
+
+  &:hover {
+    border-color: #6b7280;
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+
+  &:has(input:checked) {
+    border-color: #4b5563;
+    background: #4b5563;
+    color: white;
+
+    small {
+      color: #e5e7eb;
+    }
+  }
+
+  /* nothing decided yet looks quieter than a decision */
+  &:has(input[value='']:checked) {
+    border-color: #9ca3af;
+    background: #f3f4f6;
+    color: #374151;
+  }
+
+  &.tile--met {
+    border-color: var(--tile-colour);
+    background: var(--tile-tint);
+    color: var(--tile-colour);
+
+    &:has(input:checked) {
+      background: var(--tile-colour);
+      color: white;
+    }
+  }
+}

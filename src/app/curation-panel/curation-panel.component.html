@@ -65,12 +65,21 @@
         @for (info of groups[groupIndex()].criteria; track info.code) {
             <div class="criterion">
                 <div><strong>{{ info.code }}</strong> {{ info.text }}</div>
-                <select [attr.aria-label]="info.code + ' status'" #status
-                    (change)="setStatus(info.code, status.value)">
+                <div class="tiles" role="radiogroup" [attr.aria-label]="info.code + ' status'"
+                    [class.benign]="info.code.startsWith('B')">
                     @for (option of options(info); track option.value) {
-                        <option [value]="option.value" [selected]="option.value === statusValue(info.code)">{{ option.label }}</option>
+                        @if (option.firstMet) {
+                            <span class="tiles__label">Met:</span>
+                        }
+                        <label class="tile" [class.tile--met]="option.met">
+                            <input type="radio" [name]="'status-' + info.code" [value]="option.value"
+                                [checked]="option.value === statusValue(info.code)"
+                                (change)="setStatus(info.code, option.value)" />
+                            {{ option.label }}
+                            @if (option.note) { <small>{{ option.note }}</small> }
+                        </label>
                     }
-                </select>
+                </div>
                 @if ((info.code === 'PS1' || info.code === 'PM5') && residue()) {
                     <button type="button" class="residue-link" (click)="openResidueSearch(residue()!)">
                         ClinVar: other variants at {{ residue() }}
