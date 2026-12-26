@@ -3,6 +3,7 @@
 use std::fs;
 
 use crate::cnv;
+use crate::repeat;
 use crate::model::{CurationFile, SCHEMA_VERSION};
 use crate::scoring;
 
@@ -19,6 +20,9 @@ pub fn read(path: &str) -> Result<CurationFile, String> {
     }
     for variant in &mut file.copy_number_variants {
         cnv::finish(variant)?;
+    }
+    for variant in &mut file.repeat_variants {
+        repeat::classify(variant, &file.repeat_ranges);
     }
     Ok(file)
 }

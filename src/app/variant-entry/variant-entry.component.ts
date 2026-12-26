@@ -4,12 +4,13 @@ import { NotificationService } from 'ng-hpo-uikit';
 import { CurationPanelComponent } from '../curation-panel/curation-panel.component';
 import { CnvPanelComponent } from '../cnv-panel/cnv-panel.component';
 import { CnvKind, Gene } from '../models/curation';
+import { RepeatPanelComponent } from '../repeat-panel/repeat-panel.component';
 import { CurationService } from '../services/curation-service';
 
 @Component({
   selector: 'app-variant-entry',
   standalone: true,
-  imports: [FormsModule, CurationPanelComponent, CnvPanelComponent],
+  imports: [FormsModule, CurationPanelComponent, CnvPanelComponent, RepeatPanelComponent],
   templateUrl: './variant-entry.component.html',
   styleUrl: './variant-entry.component.scss'
 })
@@ -20,6 +21,10 @@ export class VariantEntryComponent {
   symbol = '';
   transcript = '';
   allele = '';
+  repeat = '';
+  readonly repeats = computed(() => this.curation.file().repeatVariants ?? []);
+  readonly selectedRepeat = computed(() =>
+    this.repeats().find(v => v.key === this.curation.selectedRepeatKey()));
   cnvKind: CnvKind = 'DUP';
   cnvDescription = '';
   cnvChr = '';
@@ -57,6 +62,19 @@ export class VariantEntryComponent {
       this.allele = '';
       this.notificationService.showSuccess('Variant validated and added');
     });
+  }
+
+  addRepeat(): Promise<void> {
+    const gene = this.gene();
+    if (!gene) return Promise.resolve();
+    return this.run(async () => {
+      await this.curation.addRepeat(gene.symbol, this.transcript, this.repeat);
+      this.repeat = '';
+    });
+  }
+
+  removeRepeat(key: string): Promise<void> {
+    return this.run(() => this.curation.removeRepeat(key));
   }
 
   addCnv(): Promise<void> {

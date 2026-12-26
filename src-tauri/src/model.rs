@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::cnv::CopyNumberVariant;
 use crate::evidence::Evidence;
 use crate::rarity::FrequencyRule;
+use crate::repeat::{RepeatRanges, RepeatVariant};
 use crate::scoring::Verdict;
 use crate::specification::Specification;
 
@@ -24,6 +25,11 @@ pub struct CurationFile {
     pub variants: Vec<CuratedVariant>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copy_number_variants: Vec<CopyNumberVariant>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repeat_variants: Vec<RepeatVariant>,
+    /// At most one for each gene and disease
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repeat_ranges: Vec<RepeatRanges>,
     /// At most one for each gene and disease
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub frequency_rules: Vec<FrequencyRule>,
@@ -39,6 +45,8 @@ impl Default for CurationFile {
             genes: BTreeMap::new(),
             variants: Vec::new(),
             copy_number_variants: Vec::new(),
+            repeat_variants: Vec::new(),
+            repeat_ranges: Vec::new(),
             frequency_rules: Vec::new(),
             specifications: BTreeMap::new(),
         }

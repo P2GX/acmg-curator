@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
+import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, RepeatRanges, RepeatVariant, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -17,6 +17,7 @@ export class CurationService {
   readonly selectedKey = signal('');
   /** variantKey of the copy number variant being curated */
   readonly selectedCnvKey = signal('');
+  readonly selectedRepeatKey = signal('');
 
   async open(): Promise<void> {
     if (this.unsavedChanges.hasUnsavedChanges()) {
@@ -32,6 +33,7 @@ export class CurationService {
     this.path.set(path);
     this.selectedKey.set('');
     this.selectedCnvKey.set('');
+    this.selectedRepeatKey.set('');
     this.unsavedChanges.markSaved();
   }
 
@@ -92,12 +94,63 @@ export class CurationService {
     this.unsavedChanges.markDirty();
   }
 
+  selectRepeat(key: string): void {
+    this.selectedKey.set('');
+    this.selectedCnvKey.set('');
+    this.selectedRepeatKey.set(key);
+  }
+
+  async addRepeat(symbol: string, transcript: string, hgvs: string): Promise<void> {
+    const before = this.file().repeatVariants?.length ?? 0;
+    this.file.set(await invoke<CurationFile>('add_repeat', { symbol, transcript, hgvs }));
+    const added = this.file().repeatVariants?.[before];
+    if (added) this.selectRepeat(added.key);
+    this.unsavedChanges.markDirty();
+  }
+
+  async removeRepeat(key: string): Promise<void> {
+    const confirmed = await ask('Remove this variant and its curations?', {
+      title: 'Remove variant',
+      kind: 'warning'
+    });
+    if (!confirmed) return;
+    this.file.set(await invoke<CurationFile>('remove_repeat', { key }));
+    this.unsavedChanges.markDirty();
+  }
+
+  async updateRepeat(entry: RepeatVariant): Promise<void> {
+    this.setRepeat(entry.key, () => entry);
+    this.unsavedChanges.markDirty();
+    const stored = await invoke<RepeatVariant>('update_repeat', { entry });
+    // take only the verdicts: the curator may have typed more in the meantime
+    this.setRepeat(entry.key, current => ({
+      ...current,
+      curations: current.curations.map(c => ({
+        ...c,
+        verdict: stored.curations.find(s => s.diseaseId === c.diseaseId)?.verdict
+      }))
+    }));
+  }
+
+  async setRepeatRanges(ranges: RepeatRanges): Promise<void> {
+    await this.replaceFile(invoke<CurationFile>('set_repeat_ranges', { ranges }));
+  }
+
+  private setRepeat(key: string, change: (entry: RepeatVariant) => RepeatVariant): void {
+    this.file.update(file => ({
+      ...file,
+      repeatVariants: file.repeatVariants?.map(v => v.key === key ? change(v) : v)
+    }));
+  }
+
   selectCnv(key: string): void {
+    this.selectedRepeatKey.set('');
     this.selectedKey.set('');
     this.selectedCnvKey.set(key);
   }
 
   selectVariant(key: string): void {
+    this.selectedRepeatKey.set('');
     this.selectedCnvKey.set('');
     this.selectedKey.set(key);
   }

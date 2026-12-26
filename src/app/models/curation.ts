@@ -105,7 +105,43 @@ export interface CnvCriterion {
   max: number;
 }
 
+/** Matches src-tauri/src/repeat.rs */
+export interface RepeatRanges {
+  gene: string;
+  diseaseId: string;
+  normalMax: number;
+  premutationMax?: number;
+  pathogenicMin: number;
+  source: string;
+}
+
+export interface RepeatCuration {
+  diseaseId: string;
+  diseaseLabel: string;
+  comment?: string;
+  pmids?: string[];
+  curatorOrcid?: string;
+  date?: string;
+  verdict?: string;
+}
+
+export interface RepeatVariant {
+  key: string;
+  gene: string;
+  hgncId: string;
+  transcript: string;
+  hgvs: string;
+  published: string;
+  unit: string;
+  referenceUnits?: number;
+  countMin: number;
+  countMax: number;
+  curations: RepeatCuration[];
+}
+
 export interface CurationFile {
+  repeatVariants?: RepeatVariant[];
+  repeatRanges?: RepeatRanges[];
   copyNumberVariants?: CopyNumberVariant[];
   specifications?: Record<string, Specification>;
   frequencyRules?: FrequencyRule[];

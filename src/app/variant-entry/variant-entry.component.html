@@ -34,6 +34,15 @@
             </button>
         </form>
 
+        <form (ngSubmit)="addRepeat()">
+            <label>Repeat expansion (uses the transcript above)
+                <input name="repeat" placeholder="c.*224CTG[1000]" autocomplete="off" spellcheck="false" [(ngModel)]="repeat" />
+            </label>
+            <button type="submit" class="btn-primary" [disabled]="busy() || !repeat.trim() || !transcript.trim()">
+                Check and add repeat
+            </button>
+        </form>
+
         <form (ngSubmit)="addCnv()">
             <div class="tiles" role="radiogroup" aria-label="Copy number variant type">
                 <span class="tiles__label">Copy number variant:</span>
@@ -124,6 +133,41 @@
             }
         </tbody>
     </table>
+}
+
+@if (repeats().length) {
+    <table class="card">
+        <thead>
+            <tr><th></th><th>Gene</th><th>Transcript</th><th>Repeat expansion</th><th>Verdict</th><th></th></tr>
+        </thead>
+        <tbody>
+            @for (entry of repeats(); track entry.key) {
+                <tr [class.selected]="entry.key === curation.selectedRepeatKey()">
+                    <td><button type="button" class="select" (click)="curation.selectRepeat(entry.key)">Curate</button></td>
+                    <td>{{ entry.gene }}</td>
+                    <td>{{ entry.transcript }}</td>
+                    <td>{{ entry.hgvs }}</td>
+                    <td>
+                        @for (item of entry.curations; track item.diseaseId) {
+                            <div>
+                                <strong>{{ item.verdict ?? 'No size ranges' }}</strong>
+                                <span class="disease">{{ item.diseaseLabel }}</span>
+                            </div>
+                        } @empty {
+                            –
+                        }
+                    </td>
+                    <td><button type="button" class="remove" (click)="removeRepeat(entry.key)">Remove</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (selectedRepeat(); as entry) {
+    @for (key of [entry.key]; track key) {
+        <app-repeat-panel [entry]="entry"></app-repeat-panel>
+    }
 }
 
 @if (selectedCnv(); as entry) {

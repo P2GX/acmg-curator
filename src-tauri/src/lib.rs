@@ -6,6 +6,7 @@ mod hgnc;
 mod model;
 mod omim;
 mod rarity;
+mod repeat;
 mod scoring;
 mod specification;
 mod suggestions;
@@ -19,6 +20,7 @@ use dosage::DosageLookup;
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
 use rarity::FrequencyRule;
+use repeat::{RepeatRanges, RepeatVariant};
 use scoring::{Assessment, Verdict};
 use specification::{PanelSummary, Thresholds};
 use suggestions::SuggestionSet;
@@ -232,6 +234,74 @@ async fn fetch_dosage(symbol: String, date: String) -> Result<DosageLookup, Stri
 }
 
 #[tauri::command]
+async fn add_repeat(
+    symbol: String,
+    transcript: String,
+    hgvs: String,
+    state: State<'_, AppState>,
+) -> Result<CurationFile, String> {
+    let gene = state
+        .file()?
+        .genes
+        .get(&symbol)
+        .cloned()
+        .ok_or_else(|| format!("Look up the gene {symbol} first"))?;
+    let transcript = transcript.trim().to_string();
+    if !(transcript.starts_with("NM_")
+        && transcript.contains('.')
+        && transcript.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+    {
+        return Err("Enter a transcript with its version, such as NM_004409.5".to_string());
+    }
+    let variant = repeat::build(&gene.symbol, &gene.hgnc_id, &transcript, &hgvs).await?;
+    let mut file = state.file()?;
+    if file.repeat_variants.iter().any(|v| v.key == variant.key) {
+        return Err("This variant is already in the file".to_string());
+    }
+    file.repeat_variants.push(variant);
+    Ok(file.clone())
+}
+
+/// Replace the entry with the same key, and return it with its verdicts.
+#[tauri::command]
+fn update_repeat(mut entry: RepeatVariant, state: State<'_, AppState>) -> Result<RepeatVariant, String> {
+    if entry.curations.iter().any(|c| c.disease_id.trim().is_empty() || c.disease_label.trim().is_empty()) {
+        return Err("Disease ID and name are required".to_string());
+    }
+    let mut file = state.file()?;
+    repeat::classify(&mut entry, &file.repeat_ranges);
+    let existing = file
+        .repeat_variants
+        .iter_mut()
+        .find(|v| v.key == entry.key)
+        .ok_or("The variant is no longer in the file")?;
+    *existing = entry.clone();
+    Ok(entry)
+}
+
+#[tauri::command]
+fn remove_repeat(key: String, state: State<'_, AppState>) -> Result<CurationFile, String> {
+    let mut file = state.file()?;
+    file.repeat_variants.retain(|v| v.key != key);
+    Ok(file.clone())
+}
+
+/// Add the ranges, or replace those for the same gene and disease.
+#[tauri::command]
+fn set_repeat_ranges(ranges: RepeatRanges, state: State<'_, AppState>) -> Result<CurationFile, String> {
+    ranges.validate()?;
+    let mut guard = state.file()?;
+    let file = &mut *guard;
+    file.repeat_ranges
+        .retain(|r| r.gene != ranges.gene || r.disease_id != ranges.disease_id);
+    file.repeat_ranges.push(ranges);
+    for variant in &mut file.repeat_variants {
+        repeat::classify(variant, &file.repeat_ranges);
+    }
+    Ok(file.clone())
+}
+
+#[tauri::command]
 fn parse_omim(text: String) -> Result<omim::Disease, String> {
     omim::parse(&text)
 }
@@ -349,6 +419,10 @@ pub fn run() {
             update_cnv,
             remove_cnv,
             fetch_dosage,
+            add_repeat,
+            update_repeat,
+            remove_repeat,
+            set_repeat_ranges,
             fetch_evidence,
             set_frequency_rule,
             suggest,

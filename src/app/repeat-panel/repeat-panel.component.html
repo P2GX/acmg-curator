@@ -1,0 +1,73 @@
+<h2>{{ entry().gene }} {{ entry().transcript }}:{{ entry().hgvs }}</h2>
+<p class="muted">
+    @if (entry().referenceUnits; as units) {
+        Checked against the transcript: the reference has {{ units }} {{ entry().unit }} units.
+    } @else {
+        Intronic position: not checked against a sequence.
+    }
+    Entered as {{ entry().published }}.
+</p>
+
+<div class="diseases">
+    @for (item of entry().curations; track item.diseaseId) {
+        <button type="button" [class.active]="item === curation()" (click)="select(item.diseaseId)">
+            {{ item.diseaseLabel }} ({{ item.diseaseId }})
+        </button>
+    }
+</div>
+
+<form (ngSubmit)="addDisease()">
+    <label class="paste">Paste from OMIM
+        <input name="omimPaste" placeholder="📋 Paste a phenotype row here" autocomplete="off"
+            (paste)="onOmimPaste($event)" />
+    </label>
+    <label>Disease ID <input name="newDiseaseId" placeholder="OMIM:160900" [(ngModel)]="newDiseaseId" /></label>
+    <label class="wide">Disease name <input name="newDiseaseLabel" [(ngModel)]="newDiseaseLabel" /></label>
+    <button type="submit" class="btn-secondary">Add disease</button>
+</form>
+
+@if (curation(); as current) {
+    <div class="result" aria-live="polite">
+        <strong>{{ current.verdict ?? 'No size ranges yet' }}</strong>
+        <span>{{ entry().countMin }}@if (entry().countMax !== entry().countMin) {–{{ entry().countMax }}} repeats</span>
+    </div>
+
+    <div class="box">
+        @if (ranges(); as r) {
+            <div>
+                <strong>Size ranges:</strong> normal up to {{ r.normalMax }},
+                @if (r.premutationMax) { premutation {{ r.normalMax + 1 }}–{{ r.premutationMax }}, }
+                full penetrance from {{ r.pathogenicMin }}.
+                <span class="muted">Source: {{ r.source }}</span>
+            </div>
+        } @else {
+            <div>Enter the size ranges for {{ entry().gene }} and {{ current.diseaseId }} to get a verdict.</div>
+        }
+        @if (editing()) {
+            <form (ngSubmit)="saveRanges()">
+                <label>Normal up to <input type="number" min="0" name="normalMax" [(ngModel)]="form.normalMax" /></label>
+                <label>Premutation up to (optional)
+                    <input type="number" min="0" name="premutationMax" [(ngModel)]="form.premutationMax" /></label>
+                <label>Full penetrance from
+                    <input type="number" min="0" name="pathogenicMin" [(ngModel)]="form.pathogenicMin" /></label>
+                <label class="wide">Source <input name="source" placeholder="e.g. GeneReviews NBK1165" [(ngModel)]="form.source" /></label>
+                <button type="submit" class="btn-primary">Save ranges</button>
+                <button type="button" class="btn-outline-cancel" (click)="editing.set(false)">Cancel</button>
+            </form>
+        } @else {
+            <button type="button" class="btn-secondary" (click)="edit()">{{ ranges() ? 'Change ranges' : 'Set ranges' }}</button>
+        }
+    </div>
+
+    <!-- tracked by disease, so that no field keeps text from another curation -->
+    @for (disease of [current.diseaseId]; track disease) {
+        <label>Comment
+            <textarea #comment rows="3" [value]="current.comment ?? ''" (input)="setComment(comment.value)"></textarea>
+        </label>
+        <label>PMIDs (optional)
+            <input #pmids [value]="current.pmids?.join(', ') ?? ''" (change)="setPmids(pmids.value)" />
+        </label>
+    }
+} @else {
+    <p class="muted">Add a disease to classify the repeat size.</p>
+}
