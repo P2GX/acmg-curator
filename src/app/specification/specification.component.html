@@ -41,8 +41,31 @@
         </div>
     }
 } @else {
+    <div class="actions">
+        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="search()">
+            Find expert panel rules for {{ entry().variant.symbol }}
+        </button>
+        <button type="button" class="link" (click)="open(registry)">Browse the ClinGen registry</button>
+    </div>
+    @if (found(); as panels) {
+        @for (panel of panels; track panel.id) {
+            <div class="found">
+                <button type="button" class="link" (click)="open(panel.url)">{{ panel.id }}</button>
+                <span>{{ panel.title }}
+                    <span class="muted">Approved {{ panel.approvedOn || 'not yet' }}
+                        @if (panel.state && panel.state !== 'Released') { · now: {{ panel.state }} }
+                    </span>
+                </span>
+                <button type="button" class="btn-primary" [disabled]="busy()"
+                    (click)="importSpecification(panel.id)">Import</button>
+            </div>
+        } @empty {
+            <p class="muted">The ClinGen registry lists no expert panel specification for
+                {{ entry().variant.symbol }}. The general ACMG rules apply.</p>
+        }
+    }
     <form class="import" (ngSubmit)="importSpecification()">
-        <label class="grow">Expert panel rules for {{ entry().variant.symbol }} (ID or web address)
+        <label class="grow">Or enter a specification ID or web address
             <input name="address" placeholder="GN043" [(ngModel)]="address" />
         </label>
         <button type="submit" class="btn-secondary" [disabled]="busy() || !address.trim()">

@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { Curation, CurationFile, Evidence, FrequencyRule, Gene, Thresholds, Verdict } from '../models/curation';
+import { Curation, CurationFile, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -91,6 +91,10 @@ export class CurationService {
     const frequencyRules = await invoke<FrequencyRule[]>('set_frequency_rule', { rule });
     this.file.update(file => ({ ...file, frequencyRules }));
     this.unsavedChanges.markDirty();
+  }
+
+  findSpecifications(gene: string): Promise<PanelSummary[]> {
+    return invoke<PanelSummary[]>('find_specifications', { gene });
   }
 
   async importSpecification(gene: string, input: string): Promise<void> {

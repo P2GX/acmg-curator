@@ -16,7 +16,7 @@ use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
 use rarity::FrequencyRule;
 use scoring::{Assessment, Verdict};
-use specification::Thresholds;
+use specification::{PanelSummary, Thresholds};
 use suggestions::SuggestionSet;
 use tauri::{Emitter, State, WindowEvent};
 
@@ -205,6 +205,11 @@ fn suggest(
 }
 
 #[tauri::command]
+async fn find_specifications(gene: String) -> Result<Vec<PanelSummary>, String> {
+    specification::find(&gene).await
+}
+
+#[tauri::command]
 async fn import_specification(
     gene: String,
     input: String,
@@ -261,6 +266,7 @@ pub fn run() {
             fetch_evidence,
             set_frequency_rule,
             suggest,
+            find_specifications,
             import_specification,
             confirm_thresholds,
             remove_specification

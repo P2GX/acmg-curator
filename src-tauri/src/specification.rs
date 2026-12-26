@@ -11,6 +11,7 @@ use crate::rarity::FrequencyRule;
 
 const REGISTRY_API: &str = "https://cspec.genome.network/cspec/SequenceVariantInterpretation/id";
 const REGISTRY_PAGE: &str = "https://cspec.genome.network/cspec/ui/svi/doc";
+const REGISTRY_GENES: &str = "https://cspec.genome.network/cspec/Gene/id";
 
 /// The rules of one panel for one gene.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -119,13 +120,76 @@ pub fn parse_id(input: &str) -> Result<String, String> {
         .ok_or_else(|| "Enter a specification ID such as GN043, or its web address".to_string())
 }
 
-pub async fn fetch(id: &str, gene: &str, retrieved: String) -> Result<Specification, String> {
-    let client = reqwest::Client::builder()
+fn client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .user_agent("acmg-curator")
         .build()
-        .map_err(|e| e.to_string())?;
-    let value: Value = client
+        .map_err(|e| e.to_string())
+}
+
+/// A specification that the registry lists for a gene.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelSummary {
+    pub id: String,
+    pub title: String,
+    pub version: String,
+    pub approved_on: String,
+    pub state: String,
+    pub url: String,
+}
+
+/// The current specifications for a gene; empty if no panel has published one.
+pub async fn find(gene: &str) -> Result<Vec<PanelSummary>, String> {
+    if gene.is_empty() || !gene.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        return Err(format!("Not a gene symbol: {gene}"));
+    }
+    let failed = |e| format!("Could not search the registry for {gene}: {e}");
+    let response = client()?
+        .get(format!("{REGISTRY_GENES}/{gene}"))
+        .send()
+        .await
+        .map_err(failed)?;
+    // the registry does not know the gene at all
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(Vec::new());
+    }
+    let value: Value = response
+        .error_for_status()
+        .map_err(failed)?
+        .json()
+        .await
+        .map_err(failed)?;
+    Ok(summaries(&value))
+}
+
+fn summaries(value: &Value) -> Vec<PanelSummary> {
+    items(&value["data"]["ldFor"]["SequenceVariantInterpretation"])
+        .filter_map(|entry| {
+            let content = &entry["entContent"];
+            // old versions that a newer specification replaced
+            if content["hideFlag"] == true || content["legacyReplaced"] == true {
+                return None;
+            }
+            let id = text(&entry["entId"]);
+            Some(PanelSummary {
+                title: text(&content["title"]),
+                version: text(&content["version"]),
+                approved_on: text(&content["approvedOn"]).chars().take(10).collect(),
+                state: items(&content["states"])
+                    .find(|s| s["current"] == true)
+                    .map(|s| text(&s["name"]))
+                    .unwrap_or_default(),
+                url: format!("{REGISTRY_PAGE}/{id}"),
+                id,
+            })
+        })
+        .collect()
+}
+
+pub async fn fetch(id: &str, gene: &str, retrieved: String) -> Result<Specification, String> {
+    let value: Value = client()?
         .get(format!("{REGISTRY_API}/{id}"))
         .send()
         .await
@@ -279,6 +343,31 @@ fn parse(id: &str, gene: &str, retrieved: String, response: &Value) -> Result<Sp
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_current_specifications() {
+        let value = serde_json::json!({"data": {"ldFor": {"SequenceVariantInterpretation": [
+            {"entId": "GN004", "entContent": {"hideFlag": true, "legacyReplaced": true}},
+            {"entId": "GN043", "entContent": {
+                "title": "PTPN11 rules", "version": "2.3", "approvedOn": "2024-12-03T02:44:48Z",
+                "states": [{"current": false, "name": "Pilot Rules In Prep"},
+                           {"current": true, "name": "Released"}]}}
+        ]}}});
+        let found = summaries(&value);
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].id.as_str(), found[0].approved_on.as_str()), ("GN043", "2024-12-03"));
+        assert_eq!(found[0].state, "Released");
+        assert!(summaries(&serde_json::json!({"data": {}})).is_empty());
+    }
+
+    #[test]
+    #[ignore = "needs the network"]
+    fn finds_the_panel_for_a_gene() {
+        let found = tauri::async_runtime::block_on(find("PTPN11")).unwrap();
+        assert!(found.iter().any(|p| p.id == "GN043"), "{found:?}");
+        assert!(tauri::async_runtime::block_on(find("NOTAGENE")).unwrap().is_empty());
+        assert!(tauri::async_runtime::block_on(find("A1BG")).unwrap().is_empty());
+    }
     use serde_json::json;
 
     #[test]

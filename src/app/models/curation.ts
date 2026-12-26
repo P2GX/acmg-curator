@@ -126,6 +126,15 @@ export interface SuggestionSet {
   bs1: number | null;
 }
 
+export interface PanelSummary {
+  id: string;
+  title: string;
+  version: string;
+  approvedOn: string;
+  state: string;
+  url: string;
+}
+
 /** Matches src-tauri/src/specification.rs */
 export interface Specification {
   id: string;

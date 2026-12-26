@@ -2,7 +2,7 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { NotificationService } from 'ng-hpo-uikit';
-import { CuratedVariant, Specification } from '../models/curation';
+import { CuratedVariant, PanelSummary, Specification } from '../models/curation';
 import { CurationService } from '../services/curation-service';
 
 interface ThresholdForm {
@@ -36,12 +36,21 @@ export class SpecificationComponent {
 
   readonly busy = signal(false);
   readonly editing = signal(false);
+  /** Search result for this gene; null until the curator has searched */
+  readonly found = signal<PanelSummary[] | null>(null);
+  readonly registry = 'https://cspec.genome.network/cspec/ui/svi/';
   address = '';
   form!: ThresholdForm;
 
-  importSpecification(): Promise<void> {
+  search(): Promise<void> {
     return this.run(async () => {
-      await this.service.importSpecification(this.entry().variant.symbol, this.address);
+      this.found.set(await this.service.findSpecifications(this.entry().variant.symbol));
+    });
+  }
+
+  importSpecification(address = this.address): Promise<void> {
+    return this.run(async () => {
+      await this.service.importSpecification(this.entry().variant.symbol, address);
       this.address = '';
     });
   }

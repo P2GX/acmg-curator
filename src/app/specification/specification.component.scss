@@ -68,3 +68,14 @@ small,
   cursor: pointer;
   text-decoration: underline;
 }
+
+.found {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.found span:first-of-type {
+  flex: 1;
+}
