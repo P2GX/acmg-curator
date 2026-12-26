@@ -105,8 +105,8 @@
                 }
                 @if (evaluation(info.code); as e) {
                     <textarea #comment rows="2" placeholder="Comment" [attr.aria-label]="info.code + ' comment'"
-                        [value]="e.comment ?? ''" (input)="markDirty()"
-                        (change)="setCriterionComment(info.code, comment.value)"></textarea>
+                        [value]="e.comment ?? ''"
+                        (input)="setCriterionComment(info.code, comment.value)"></textarea>
                     <input #pmids placeholder="PMIDs (optional)" [attr.aria-label]="info.code + ' PMIDs'"
                         [value]="e.pmids?.join(', ') ?? ''" (input)="markDirty()"
                         (change)="setPmids(info.code, pmids.value)" />
@@ -115,8 +115,8 @@
         }
 
         <label class="overall">Overall comment
-            <textarea #overall rows="3" [value]="current.comment ?? ''" (input)="markDirty()"
-                (change)="setComment(overall.value)"></textarea>
+            <textarea #overall rows="3" [value]="current.comment ?? ''"
+                (input)="setComment(overall.value)"></textarea>
         </label>
     }
 

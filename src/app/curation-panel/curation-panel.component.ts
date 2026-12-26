@@ -78,8 +78,10 @@ export class CurationPanelComponent {
       this.entry().evidence;
       this.rule();
       this.spec();
-      this.suggestions.set(null);
-      if (!curation) return;
+      if (!curation) {
+        this.suggestions.set(null);
+        return;
+      }
       invoke<SuggestionSet>('suggest', {
         key,
         diseaseId: curation.diseaseId,
@@ -231,7 +233,7 @@ export class CurationPanelComponent {
   }
 
   setCriterionComment(code: string, comment: string): void {
-    this.changeEvaluation(code, { comment: comment.trim() });
+    this.changeEvaluation(code, { comment });
   }
 
   setPmids(code: string, text: string): void {
@@ -245,7 +247,7 @@ export class CurationPanelComponent {
 
   setComment(comment: string): void {
     const curation = this.curation();
-    if (curation) this.store({ ...curation, comment: comment.trim() });
+    if (curation) this.store({ ...curation, comment });
   }
 
   markDirty(): void {

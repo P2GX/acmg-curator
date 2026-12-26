@@ -34,6 +34,8 @@ export class CurationService {
 
   /** Returns false if the curator cancelled. */
   async save(): Promise<boolean> {
+    // a field that still has the focus stores its value when it loses it
+    (document.activeElement as HTMLElement | null)?.blur();
     const path = this.path() || await save({ filters: FILTERS, defaultPath: 'curation.json' });
     if (!path) return false;
     await invoke('save_curation', { path });
