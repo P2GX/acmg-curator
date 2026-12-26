@@ -40,6 +40,9 @@
         </div>
     }
 
+    <app-specification [entry]="entry()" [spec]="importedSpec()"
+        [useGeneral]="!!current.useGeneralRules" (useGeneralChange)="setUseGeneralRules($event)"></app-specification>
+
     <nav>
         @for (group of groups; track group.name; let i = $index) {
             <button type="button" [class.active]="i === groupIndex()" (click)="groupIndex.set(i)">
@@ -51,7 +54,7 @@
     <!-- tracked by disease, so that no field keeps text from another curation -->
     @for (disease of [current.diseaseId]; track disease) {
         @if (groupIndex() === 0) {
-            <app-rarity [entry]="entry()" [diseaseId]="disease" [rule]="rule()" [check]="frequencyCheck()"></app-rarity>
+            <app-rarity [entry]="entry()" [diseaseId]="disease" [rule]="rule()" [set]="suggestions()"></app-rarity>
         }
         @for (info of groups[groupIndex()].criteria; track info.code) {
             <div class="criterion">
@@ -62,10 +65,28 @@
                         <option [value]="option.value" [selected]="option.value === statusValue(info.code)">{{ option.label }}</option>
                     }
                 </select>
+                @if (spec()?.criteria?.[info.code]; as panel) {
+                    <div class="panel-rule">
+                        @if (!panel.applicable) {
+                            <strong>Not applicable under {{ spec()!.id }}.</strong> {{ panel.comments }}
+                        } @else {
+                            <details>
+                                <summary>Panel rule</summary>
+                                <p>{{ panel.instructions }}</p>
+                                @for (line of panel.strengthRules; track line.strength) {
+                                    @if (line.text) {
+                                        <p><strong>{{ strengthLabel(line.strength) }}:</strong> {{ line.text }}</p>
+                                    }
+                                }
+                                @if (panel.comments) { <p>{{ panel.comments }}</p> }
+                            </details>
+                        }
+                    </div>
+                }
                 @if (suggestion(info.code); as s) {
                     <div class="suggestion">
                         Suggested: {{ strengthLabel(s.strength) }} · {{ s.reason }}
-                        @if (!rule() && (info.code === 'BA1' || info.code === 'PM2')) {
+                        @if (!suggestions()?.frequencyBasis && (info.code === 'BA1' || info.code === 'PM2')) {
                             (general rule; no thresholds set for this gene and disease)
                         }
                         <button type="button" (click)="accept(s)">Use</button>

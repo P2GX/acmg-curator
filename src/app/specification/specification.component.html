@@ -1,0 +1,52 @@
+@if (spec(); as s) {
+    <div>
+        <strong>{{ s.title }}</strong>
+        <button type="button" class="link" (click)="open(s.url)">{{ s.id }}</button>
+    </div>
+    <div class="muted">
+        Approved {{ s.approvedOn }}, retrieved {{ s.retrieved }}. Written for: {{ s.diseases.join('; ') || 'not stated' }}.
+    </div>
+    <label class="check">
+        <input type="checkbox" [checked]="useGeneral()" (change)="useGeneralChange.emit(!useGeneral())" />
+        This disease is not covered: use the general ACMG rules
+    </label>
+
+    @if (!s.confirmed && !editing()) {
+        <p class="warning">Check the panel's thresholds before they are used for suggestions.</p>
+    }
+    @if (editing()) {
+        <form (ngSubmit)="confirm()">
+            <p class="wide muted">Read from the panel's text; compare them with its rules. Leave a field empty if the panel gives no value.</p>
+            <label>BA1 at or above (%) <input type="number" step="any" name="ba1" [(ngModel)]="form.ba1" />
+                <small>{{ s.criteria['BA1']?.instructions }}</small></label>
+            <label>BS1 at or above (%) <input type="number" step="any" name="bs1" [(ngModel)]="form.bs1" />
+                <small>{{ s.criteria['BS1']?.instructions }}</small></label>
+            <label>PM2 at or below (%, 0 = absent) <input type="number" step="any" name="pm2" [(ngModel)]="form.pm2" />
+                <small>{{ s.criteria['PM2']?.instructions }}</small></label>
+            <label>PP3: REVEL at or above <input type="number" step="any" name="pp3" [(ngModel)]="form.pp3" />
+                <small>{{ s.criteria['PP3']?.instructions }}</small></label>
+            <label>BP4: REVEL at or below <input type="number" step="any" name="bp4" [(ngModel)]="form.bp4" />
+                <small>{{ s.criteria['BP4']?.instructions }}</small></label>
+            <div class="wide actions">
+                <button type="submit" class="btn-primary" [disabled]="busy()">Confirm thresholds</button>
+                <button type="button" class="btn-outline-cancel" (click)="editing.set(false)">Cancel</button>
+            </div>
+        </form>
+    } @else {
+        <div class="actions">
+            <button type="button" class="btn-secondary" (click)="edit(s)">
+                {{ s.confirmed ? 'Change thresholds' : 'Check thresholds' }}
+            </button>
+            <button type="button" class="btn-outline-cancel" [disabled]="busy()" (click)="remove()">Remove</button>
+        </div>
+    }
+} @else {
+    <form class="import" (ngSubmit)="importSpecification()">
+        <label class="grow">Expert panel rules for {{ entry().variant.symbol }} (ID or web address)
+            <input name="address" placeholder="GN043" [(ngModel)]="address" />
+        </label>
+        <button type="submit" class="btn-secondary" [disabled]="busy() || !address.trim()">
+            {{ busy() ? 'Importing …' : 'Import' }}
+        </button>
+    </form>
+}

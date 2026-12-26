@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { Curation, CurationFile, Evidence, FrequencyRule, Gene } from '../models/curation';
+import { Curation, CurationFile, Evidence, FrequencyRule, Gene, Thresholds } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -49,6 +49,9 @@ export class CurationService {
       curatorOrcid: localStorage.getItem('acmg-curator.orcid') ?? '',
       date: new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
     };
+    const gene = this.file().variants.find(v => v.variant.variantKey === key)?.variant.symbol;
+    const spec = gene ? this.file().specifications?.[gene] : undefined;
+    stamped.specification = spec && !stamped.useGeneralRules ? `${spec.id} v${spec.version}` : undefined;
     this.setCurations(key, list => list.some(c => c.diseaseId === stamped.diseaseId)
       ? list.map(c => c.diseaseId === stamped.diseaseId ? stamped : c)
       : [...list, stamped]);
@@ -81,6 +84,29 @@ export class CurationService {
   async setFrequencyRule(rule: FrequencyRule): Promise<void> {
     const frequencyRules = await invoke<FrequencyRule[]>('set_frequency_rule', { rule });
     this.file.update(file => ({ ...file, frequencyRules }));
+    this.unsavedChanges.markDirty();
+  }
+
+  async importSpecification(gene: string, input: string): Promise<void> {
+    const date = new Date().toLocaleDateString('sv-SE');
+    await this.replaceFile(invoke<CurationFile>('import_specification', { gene, input, date }));
+  }
+
+  async confirmThresholds(gene: string, thresholds: Thresholds): Promise<void> {
+    await this.replaceFile(invoke<CurationFile>('confirm_thresholds', { gene, thresholds }));
+  }
+
+  async removeSpecification(gene: string): Promise<void> {
+    const confirmed = await ask(`Remove the panel rules for ${gene}?`, {
+      title: 'Remove specification',
+      kind: 'warning'
+    });
+    if (!confirmed) return;
+    await this.replaceFile(invoke<CurationFile>('remove_specification', { gene }));
+  }
+
+  private async replaceFile(changed: Promise<CurationFile>): Promise<void> {
+    this.file.set(await changed);
     this.unsavedChanges.markDirty();
   }
 

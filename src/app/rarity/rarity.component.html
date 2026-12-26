@@ -2,21 +2,22 @@
     @if (rule(); as r) {
         <span><strong>{{ entry().variant.symbol }} thresholds</strong> ({{ r.source }}):
             BA1 at {{ percent(r.ba1) }} or more;
-            @if (check(); as c) { BS1 at {{ percent(c.bs1) }} or more; }
+            @if (set()?.bs1; as bs1) { BS1 at {{ percent(bs1) }} or more; }
             @else if (r.bs1 !== undefined) { BS1 at {{ percent(r.bs1) }} or more; }
             @else { BS1 estimated; }
             PM2 {{ r.pm2Max ? 'at ' + percent(r.pm2Max) + ' or less' : 'only if absent' }}.
         </span>
     } @else {
-        <span>No frequency thresholds for {{ entry().variant.symbol }} and {{ diseaseId() }}.</span>
+        <span>@if (set()?.frequencyBasis; as basis) { Using the thresholds of {{ basis }}. You can override them for }
+            @else { No frequency thresholds for } {{ entry().variant.symbol }} and {{ diseaseId() }}.</span>
     }
     <button type="button" class="btn-secondary" (click)="edit()">{{ rule() ? 'Change' : 'Set thresholds' }}</button>
 </div>
 
-@if (rule()) {
+@if (set()?.frequencyBasis) {
     @if (!entry().evidence?.gnomad) {
         <p>Fetch evidence to compare gnomAD with these thresholds.</p>
-    } @else if (check() && !check()!.suggestions.length) {
+    } @else if (!frequencyMet()) {
         <p>gnomAD meets none of BA1, BS1 or PM2 under these thresholds.</p>
     }
 }

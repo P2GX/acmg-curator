@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::evidence::Evidence;
 use crate::rarity::FrequencyRule;
+use crate::specification::Specification;
 
 pub const SCHEMA_VERSION: &str = "1.0";
 
@@ -22,6 +23,9 @@ pub struct CurationFile {
     /// At most one for each gene and disease
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub frequency_rules: Vec<FrequencyRule>,
+    /// Expert panel rules, keyed by gene symbol
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub specifications: BTreeMap<String, Specification>,
 }
 
 impl Default for CurationFile {
@@ -31,6 +35,7 @@ impl Default for CurationFile {
             genes: BTreeMap::new(),
             variants: Vec::new(),
             frequency_rules: Vec::new(),
+            specifications: BTreeMap::new(),
         }
     }
 }
@@ -71,6 +76,12 @@ pub struct Curation {
     pub curator_orcid: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub date: String,
+    /// Ignore the gene's expert panel rules for this disease
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub use_general_rules: bool,
+    /// The expert panel rules in force at the last change, e.g. "GN043 v2.3"
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub specification: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

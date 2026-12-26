@@ -2,8 +2,9 @@ import { ChangeDetectorRef, Component, computed, effect, inject, input, signal }
 import { FormsModule } from '@angular/forms';
 import { invoke } from '@tauri-apps/api/core';
 import { NotificationService } from 'ng-hpo-uikit';
-import { Assessment, CuratedVariant, Curation, Evaluation, FrequencyCheck, Status, Strength, Suggestion } from '../models/curation';
+import { Assessment, CuratedVariant, Curation, Evaluation, Status, Strength, Suggestion, SuggestionSet } from '../models/curation';
 import { EvidenceComponent } from '../evidence/evidence.component';
+import { SpecificationComponent } from '../specification/specification.component';
 import { RarityComponent } from '../rarity/rarity.component';
 import { CurationService } from '../services/curation-service';
 import { CriterionInfo, GROUPS } from './criteria';
@@ -19,7 +20,7 @@ const STRENGTH_LABELS: Record<Strength, string> = {
 @Component({
   selector: 'app-curation-panel',
   standalone: true,
-  imports: [FormsModule, EvidenceComponent, RarityComponent],
+  imports: [FormsModule, EvidenceComponent, RarityComponent, SpecificationComponent],
   templateUrl: './curation-panel.component.html',
   styleUrl: './curation-panel.component.scss'
 })
@@ -33,7 +34,7 @@ export class CurationPanelComponent {
   readonly groupIndex = signal(0);
   readonly diseaseId = signal('');
   readonly assessment = signal<Assessment | null>(null);
-  readonly frequencyCheck = signal<FrequencyCheck | null>(null);
+  readonly suggestions = signal<SuggestionSet | null>(null);
   newDiseaseId = '';
   newDiseaseLabel = '';
 
@@ -48,34 +49,47 @@ export class CurationPanelComponent {
     return [...new Map(all.map(c => [c.diseaseId, c.diseaseLabel]))];
   });
 
-  /** The frequency rule for this gene and disease, if one has been entered. */
+  /** The thresholds the curator entered for this gene and disease. */
   readonly rule = computed(() => this.service.file().frequencyRules?.find(r =>
     r.gene === this.entry().variant.symbol && r.diseaseId === this.curation()?.diseaseId));
+
+  readonly importedSpec = computed(() =>
+    this.service.file().specifications?.[this.entry().variant.symbol]);
+
+  /** The panel rules, unless this curation opts out of them. */
+  readonly spec = computed(() =>
+    this.curation()?.useGeneralRules ? undefined : this.importedSpec());
 
   constructor() {
     effect(() => {
       const key = this.entry().variant.variantKey;
-      const diseaseId = this.curation()?.diseaseId;
-      // run again when the gnomAD values or the rule change
+      const curation = this.curation();
+      // run again when the evidence, the thresholds or the panel rules change
       this.entry().evidence;
-      const rule = this.rule();
-      this.frequencyCheck.set(null);
-      if (!diseaseId || !rule) return;
-      invoke<FrequencyCheck | null>('check_frequency', { key, diseaseId })
+      this.rule();
+      this.spec();
+      this.suggestions.set(null);
+      if (!curation) return;
+      invoke<SuggestionSet>('suggest', {
+        key,
+        diseaseId: curation.diseaseId,
+        useGeneral: !!curation.useGeneralRules
+      })
         .then(result => {
-          if (this.rule() === rule && this.entry().variant.variantKey === key) {
-            this.frequencyCheck.set(result);
-          }
+          if (this.curation() === curation) this.suggestions.set(result);
         })
         .catch(error => this.showError(error));
     });
     effect(() => {
-      const criteria = this.curation()?.criteria;
-      if (!criteria) {
+      const curation = this.curation();
+      const criteria = curation?.criteria;
+      const gene = this.entry().variant.symbol;
+      this.spec();
+      if (!curation || !criteria) {
         this.assessment.set(null);
         return;
       }
-      invoke<Assessment>('assess', { criteria })
+      invoke<Assessment>('assess', { criteria, gene, useGeneral: !!curation.useGeneralRules })
         .then(result => {
           // ignore a late answer for criteria that have changed since
           if (this.curation()?.criteria === criteria) this.assessment.set(result);
@@ -130,16 +144,23 @@ export class CurationPanelComponent {
   }
 
   options(info: CriterionInfo): { value: string; label: string }[] {
-    const strengths: Strength[] = info.code === 'BA1' ? ['standAlone']
+    const panel = this.spec()?.criteria[info.code];
+    let strengths: Strength[] = info.code === 'BA1' ? ['standAlone']
       : info.code.startsWith('B') ? ['supporting', 'moderate', 'strong']
       : ['supporting', 'moderate', 'strong', 'veryStrong'];
+    if (panel) strengths = panel.applicable ? panel.strengths : [];
+    // keep showing an earlier choice that the rules do not allow
+    const chosen = this.statusValue(info.code);
+    const extra = chosen && chosen !== 'notMet' && chosen !== 'notApplicable'
+      && !strengths.includes(chosen as Strength) ? [chosen as Strength] : [];
     return [
       { value: '', label: 'Not evaluated' },
       { value: 'notMet', label: 'Not met' },
       { value: 'notApplicable', label: 'Not applicable' },
+      ...extra.map(s => ({ value: s, label: `Met: ${STRENGTH_LABELS[s]} (not allowed)` })),
       ...strengths.map(s => ({
         value: s,
-        label: `Met: ${STRENGTH_LABELS[s]}${s === info.defaultStrength ? ' (default)' : ''}`
+        label: `Met: ${STRENGTH_LABELS[s]}${!panel && s === info.defaultStrength ? ' (default)' : ''}`
       }))
     ];
   }
@@ -149,11 +170,12 @@ export class CurationPanelComponent {
   }
 
   suggestion(code: string): Suggestion | undefined {
-    // a rule for this gene and disease replaces the general frequency suggestions
-    const list = this.rule() && ['BA1', 'BS1', 'PM2'].includes(code)
-      ? this.frequencyCheck()?.suggestions
-      : this.entry().evidence?.suggestions;
-    return list?.find(s => s.code === code);
+    return this.suggestions()?.suggestions.find(s => s.code === code);
+  }
+
+  setUseGeneralRules(useGeneralRules: boolean): void {
+    const curation = this.curation();
+    if (curation) this.store({ ...curation, useGeneralRules });
   }
 
   strengthLabel(strength: Strength): string {

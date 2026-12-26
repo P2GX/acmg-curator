@@ -117,6 +117,21 @@ nav button {
   }
 }
 
+.panel-rule {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: #6b21a8;
+
+  summary {
+    cursor: pointer;
+  }
+
+  p {
+    margin: 0.25rem 0;
+    white-space: pre-line;
+  }
+}
+
 .overall {
   margin: 1rem 0;
 }

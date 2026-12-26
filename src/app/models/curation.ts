@@ -28,6 +28,7 @@ export interface CuratedVariant {
 }
 
 export interface CurationFile {
+  specifications?: Record<string, Specification>;
   frequencyRules?: FrequencyRule[];
   schemaVersion: string;
   genes: Record<string, Gene>;
@@ -51,6 +52,8 @@ export interface Curation {
   comment?: string;
   curatorOrcid?: string;
   date?: string;
+  useGeneralRules?: boolean;
+  specification?: string;
 }
 
 export interface Assessment {
@@ -109,7 +112,40 @@ export interface FrequencyRule {
   source: string;
 }
 
-export interface FrequencyCheck {
-  bs1: number;
+export interface SuggestionSet {
   suggestions: Suggestion[];
+  /** null when the general rules apply */
+  frequencyBasis: string | null;
+  bs1: number | null;
+}
+
+/** Matches src-tauri/src/specification.rs */
+export interface Specification {
+  id: string;
+  gene: string;
+  title: string;
+  version: string;
+  approvedOn: string;
+  url: string;
+  retrieved: string;
+  diseases: string[];
+  criteria: Record<string, SpecCriterion>;
+  thresholds: Thresholds;
+  confirmed: boolean;
+}
+
+export interface SpecCriterion {
+  applicable: boolean;
+  strengths: Strength[];
+  instructions: string;
+  comments: string;
+  strengthRules: { strength: Strength; text: string }[];
+}
+
+export interface Thresholds {
+  ba1: number | null;
+  bs1: number | null;
+  pm2Max: number | null;
+  revelPp3Min: number | null;
+  revelBp4Max: number | null;
 }

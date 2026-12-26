@@ -5,6 +5,8 @@ mod model;
 mod omim;
 mod rarity;
 mod scoring;
+mod specification;
+mod suggestions;
 mod storage;
 
 use std::collections::BTreeMap;
@@ -12,8 +14,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
-use rarity::{FrequencyCheck, FrequencyRule};
+use rarity::FrequencyRule;
 use scoring::Assessment;
+use specification::Thresholds;
+use suggestions::SuggestionSet;
 use tauri::{Emitter, State, WindowEvent};
 
 /// The curation file that is being edited.
@@ -135,8 +139,15 @@ fn remove_curation(
 }
 
 #[tauri::command]
-fn assess(criteria: BTreeMap<Criterion, Evaluation>) -> Assessment {
-    scoring::assess(&criteria)
+fn assess(
+    criteria: BTreeMap<Criterion, Evaluation>,
+    gene: String,
+    use_general: bool,
+    state: State<'_, AppState>,
+) -> Result<Assessment, String> {
+    let file = state.file()?;
+    let spec = file.specifications.get(&gene).filter(|_| !use_general);
+    Ok(scoring::assess(&criteria, spec))
 }
 
 #[tauri::command]
@@ -183,23 +194,52 @@ fn set_frequency_rule(
     Ok(file.frequency_rules.clone())
 }
 
-/// `None` if there is no rule or gnomAD has not been fetched.
 #[tauri::command]
-fn check_frequency(
+fn suggest(
     key: String,
     disease_id: String,
+    use_general: bool,
     state: State<'_, AppState>,
-) -> Result<Option<FrequencyCheck>, String> {
-    let file = state.file()?;
-    let Some(entry) = file.variants.iter().find(|v| v.variant.variant_key() == key) else {
-        return Ok(None);
-    };
-    let gnomad = entry.evidence.as_ref().and_then(|e| e.gnomad.as_ref());
-    let rule = file
-        .frequency_rules
-        .iter()
-        .find(|r| r.gene == entry.variant.symbol() && r.disease_id == disease_id);
-    Ok(rule.zip(gnomad).and_then(|(r, g)| r.check(g)))
+) -> Result<SuggestionSet, String> {
+    Ok(suggestions::suggest(&*state.file()?, &key, &disease_id, use_general))
+}
+
+#[tauri::command]
+async fn import_specification(
+    gene: String,
+    input: String,
+    date: String,
+    state: State<'_, AppState>,
+) -> Result<CurationFile, String> {
+    let id = specification::parse_id(&input)?;
+    let found = specification::fetch(&id, &gene, date).await?;
+    let mut file = state.file()?;
+    file.specifications.insert(gene, found);
+    Ok(file.clone())
+}
+
+#[tauri::command]
+fn confirm_thresholds(
+    gene: String,
+    thresholds: Thresholds,
+    state: State<'_, AppState>,
+) -> Result<CurationFile, String> {
+    thresholds.validate()?;
+    let mut file = state.file()?;
+    let spec = file
+        .specifications
+        .get_mut(&gene)
+        .ok_or("The specification is no longer in the file")?;
+    spec.thresholds = thresholds;
+    spec.confirmed = true;
+    Ok(file.clone())
+}
+
+#[tauri::command]
+fn remove_specification(gene: String, state: State<'_, AppState>) -> Result<CurationFile, String> {
+    let mut file = state.file()?;
+    file.specifications.remove(&gene);
+    Ok(file.clone())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -220,7 +260,10 @@ pub fn run() {
             parse_omim,
             fetch_evidence,
             set_frequency_rule,
-            check_frequency
+            suggest,
+            import_specification,
+            confirm_thresholds,
+            remove_specification
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

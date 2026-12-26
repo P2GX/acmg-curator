@@ -1,7 +1,7 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NotificationService } from 'ng-hpo-uikit';
-import { CuratedVariant, FrequencyCheck, FrequencyRule } from '../models/curation';
+import { CuratedVariant, FrequencyRule, SuggestionSet } from '../models/curation';
 import { CurationService } from '../services/curation-service';
 
 interface RuleForm {
@@ -35,9 +35,13 @@ export class RarityComponent {
   readonly entry = input.required<CuratedVariant>();
   readonly diseaseId = input.required<string>();
   readonly rule = input<FrequencyRule>();
-  readonly check = input<FrequencyCheck | null>(null);
+  readonly set = input<SuggestionSet | null>(null);
   readonly editing = signal(false);
   form!: RuleForm;
+
+  frequencyMet(): boolean {
+    return !!this.set()?.suggestions.some(s => ['BA1', 'BS1', 'PM2'].includes(s.code));
+  }
 
   percent(fraction: number): string {
     return `${Number((fraction * 100).toPrecision(3))}%`;

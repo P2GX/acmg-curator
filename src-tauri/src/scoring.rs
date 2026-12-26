@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::model::{Criterion, Evaluation, Status, Strength};
+use crate::specification::Specification;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub enum Classification {
@@ -41,7 +42,10 @@ fn is_benign(criterion: Criterion) -> bool {
     matches!(criterion, BA1 | BS1 | BS2 | BS3 | BS4 | BP1 | BP2 | BP3 | BP4 | BP5 | BP7)
 }
 
-pub fn assess(criteria: &BTreeMap<Criterion, Evaluation>) -> Assessment {
+pub fn assess(
+    criteria: &BTreeMap<Criterion, Evaluation>,
+    spec: Option<&Specification>,
+) -> Assessment {
     let met: BTreeMap<Criterion, Strength> = criteria
         .iter()
         .filter_map(|(c, e)| match e.status {
@@ -63,6 +67,16 @@ pub fn assess(criteria: &BTreeMap<Criterion, Evaluation>) -> Assessment {
         _ => Classification::Benign,
     };
     let mut warnings = Vec::new();
+    if let Some(spec) = spec {
+        for (criterion, strength) in &met {
+            if !spec.allows(*criterion, *strength) {
+                warnings.push(format!(
+                    "{criterion:?} at {strength:?} is not allowed by {}",
+                    spec.label()
+                ));
+            }
+        }
+    }
     if met.get(&Criterion::PM2).is_some_and(|s| *s != Strength::Supporting) {
         warnings.push("ClinGen recommends PM2 at Supporting only".to_string());
     }
@@ -97,7 +111,7 @@ mod tests {
                 (*c, evaluation)
             })
             .collect();
-        assess(&criteria)
+        assess(&criteria, None)
     }
 
     #[test]
