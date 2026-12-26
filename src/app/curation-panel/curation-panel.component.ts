@@ -2,7 +2,8 @@ import { ChangeDetectorRef, Component, computed, effect, inject, input, signal }
 import { FormsModule } from '@angular/forms';
 import { invoke } from '@tauri-apps/api/core';
 import { NotificationService } from 'ng-hpo-uikit';
-import { Assessment, CuratedVariant, Curation, Evaluation, Status, Strength } from '../models/curation';
+import { Assessment, CuratedVariant, Curation, Evaluation, Status, Strength, Suggestion } from '../models/curation';
+import { EvidenceComponent } from '../evidence/evidence.component';
 import { CurationService } from '../services/curation-service';
 import { CriterionInfo, GROUPS } from './criteria';
 
@@ -17,7 +18,7 @@ const STRENGTH_LABELS: Record<Strength, string> = {
 @Component({
   selector: 'app-curation-panel',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, EvidenceComponent],
   templateUrl: './curation-panel.component.html',
   styleUrl: './curation-panel.component.scss'
 })
@@ -123,6 +124,27 @@ export class CurationPanelComponent {
 
   evaluation(code: string): Evaluation | undefined {
     return this.curation()?.criteria[code];
+  }
+
+  suggestion(code: string): Suggestion | undefined {
+    return this.entry().evidence?.suggestions?.find(s => s.code === code);
+  }
+
+  strengthLabel(strength: Strength): string {
+    return STRENGTH_LABELS[strength];
+  }
+
+  /** Takes over a suggestion, keeping any comment the curator already wrote. */
+  accept(suggestion: Suggestion): void {
+    const curation = this.curation();
+    if (!curation) return;
+    const previous = curation.criteria[suggestion.code];
+    const evaluation: Evaluation = {
+      ...previous,
+      status: { met: suggestion.strength },
+      comment: previous?.comment || `${suggestion.reason} (retrieved ${this.entry().evidence?.retrieved})`
+    };
+    this.store({ ...curation, criteria: { ...curation.criteria, [suggestion.code]: evaluation } });
   }
 
   statusValue(code: string): string {

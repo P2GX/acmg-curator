@@ -23,6 +23,7 @@ export interface HgvsVariant {
 
 export interface CuratedVariant {
   variant: HgvsVariant;
+  evidence?: Evidence;
   curations: Curation[];
 }
 
@@ -55,4 +56,37 @@ export interface Assessment {
   points: number;
   classification: string;
   warnings: string[];
+}
+
+/** Matches src-tauri/src/evidence.rs. A null source could not be reached. */
+export interface Evidence {
+  retrieved: string;
+  gnomad: {
+    variantId: string;
+    found: boolean;
+    alleleCount: number;
+    alleleNumber: number;
+    homozygotes: number;
+    hemizygotes: number;
+    faf95: number | null;
+    faf95Population: string | null;
+    filters: string[];
+    exomeOver20: number | null;
+  } | null;
+  revel: { score: number | null } | null;
+  clinvar: {
+    id: string;
+    accession: string;
+    name: string;
+    classification: string;
+    reviewStatus: string;
+  }[] | null;
+  suggestions?: Suggestion[];
+  errors?: string[];
+}
+
+export interface Suggestion {
+  code: string;
+  strength: Strength;
+  reason: string;
 }

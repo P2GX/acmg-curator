@@ -1,4 +1,5 @@
 mod editing;
+mod evidence;
 mod hgnc;
 mod model;
 mod omim;
@@ -100,6 +101,7 @@ async fn add_variant(
     }
     file.variants.push(CuratedVariant {
         variant,
+        evidence: None,
         curations: Vec::new(),
     });
     Ok(file.clone())
@@ -140,6 +142,31 @@ fn parse_omim(text: String) -> Result<omim::Disease, String> {
     omim::parse(&text)
 }
 
+#[tauri::command]
+async fn fetch_evidence(
+    key: String,
+    date: String,
+    state: State<'_, AppState>,
+) -> Result<evidence::Evidence, String> {
+    let gone = || "The variant is no longer in the file".to_string();
+    let variant = state
+        .file()?
+        .variants
+        .iter()
+        .find(|v| v.variant.variant_key() == key)
+        .map(|v| v.variant.clone())
+        .ok_or_else(gone)?;
+    let found = evidence::fetch(&variant, date).await?;
+    state
+        .file()?
+        .variants
+        .iter_mut()
+        .find(|v| v.variant.variant_key() == key)
+        .ok_or_else(gone)?
+        .evidence = Some(found.clone());
+    Ok(found)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -155,7 +182,8 @@ pub fn run() {
             update_curation,
             remove_curation,
             assess,
-            parse_omim
+            parse_omim,
+            fetch_evidence
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

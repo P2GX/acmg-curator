@@ -43,7 +43,7 @@ mod tests {
         );
         let key = variant.variant_key();
         let mut file = CurationFile::default();
-        file.variants.push(CuratedVariant { variant, curations: Vec::new() });
+        file.variants.push(CuratedVariant { variant, evidence: None, curations: Vec::new() });
         let mut curation = Curation {
             disease_id: "OMIM:163950".into(),
             disease_label: "Noonan syndrome 1".into(),

@@ -1,0 +1,68 @@
+<div class="header">
+    <button type="button" class="btn-outline-primary" [disabled]="busy()" (click)="fetch()">
+        {{ busy() ? 'Fetching …' : entry().evidence ? 'Fetch again' : 'Fetch evidence' }}
+    </button>
+    @if (entry().evidence; as e) {
+        <span class="muted">Retrieved {{ e.retrieved }}</span>
+    }
+</div>
+
+@if (entry().evidence; as e) {
+    <dl>
+        <dt>gnomAD v4</dt>
+        <dd>
+            @if (e.gnomad; as g) {
+                @if (g.found) {
+                    {{ g.alleleCount }} / {{ g.alleleNumber }} alleles
+                    (AF {{ frequency(g.alleleCount, g.alleleNumber) }}),
+                    {{ g.homozygotes }} homozygotes, {{ g.hemizygotes }} hemizygotes.
+                    Filtering AF: {{ g.faf95 ?? 'not calculated' }}
+                    @if (g.faf95Population) { ({{ g.faf95Population }}) }
+                    @if (g.filters.length) {
+                        <span class="warning">Failed filters: {{ g.filters.join(', ') }}</span>
+                    }
+                } @else {
+                    Not found.
+                    @if (g.exomeOver20 !== null) {
+                        {{ (g.exomeOver20 * 100).toFixed(0) }}% of exomes have 20 or more reads here.
+                    } @else {
+                        <span class="warning">Coverage unknown.</span>
+                    }
+                }
+                <button type="button" class="link" (click)="openGnomad(g.variantId)">Open</button>
+            } @else {
+                <span class="warning">Not retrieved</span>
+            }
+        </dd>
+
+        <dt>REVEL</dt>
+        <dd>
+            @if (e.revel; as r) {
+                {{ r.score ?? 'No score (not a missense variant, or not covered)' }}
+            } @else {
+                <span class="warning">Not retrieved</span>
+            }
+        </dd>
+
+        <dt>ClinVar</dt>
+        <dd>
+            @if (e.clinvar; as records) {
+                @for (record of records; track record.id) {
+                    <div>
+                        <strong>{{ record.classification || 'No germline classification' }}</strong>
+                        ({{ record.reviewStatus }}) {{ record.accession }}
+                        <button type="button" class="link" (click)="openClinvar(record.id)">Open</button>
+                    </div>
+                } @empty {
+                    No matching record found
+                }
+                <div class="muted">For comparison only, not ACMG evidence.</div>
+            } @else {
+                <span class="warning">Not retrieved</span>
+            }
+        </dd>
+    </dl>
+    @for (error of e.errors; track error) {
+        <p class="warning">{{ error }}</p>
+    }
+}

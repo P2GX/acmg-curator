@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { Curation, CurationFile, Gene } from '../models/curation';
+import { Curation, CurationFile, Evidence, Gene } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -66,6 +66,16 @@ export class CurationService {
     this.setCurations(key, list => list.filter(c => c.diseaseId !== diseaseId));
     this.unsavedChanges.markDirty();
     return true;
+  }
+
+  async fetchEvidence(key: string): Promise<void> {
+    const date = new Date().toLocaleDateString('sv-SE');
+    const evidence = await invoke<Evidence>('fetch_evidence', { key, date });
+    this.file.update(file => ({
+      ...file,
+      variants: file.variants.map(v => v.variant.variantKey === key ? { ...v, evidence } : v)
+    }));
+    this.unsavedChanges.markDirty();
   }
 
   /** Called while typing, so that closing the window warns. */

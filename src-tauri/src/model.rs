@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use serde::{Deserialize, Serialize};
 
+use crate::evidence::Evidence;
+
 pub const SCHEMA_VERSION: &str = "1.0";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,6 +44,9 @@ pub struct Gene {
 #[serde(rename_all = "camelCase")]
 pub struct CuratedVariant {
     pub variant: HgvsVariant,
+    /// What the online services reported when it was last fetched
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Evidence>,
     /// One per disease
     #[serde(default)]
     pub curations: Vec<Curation>,

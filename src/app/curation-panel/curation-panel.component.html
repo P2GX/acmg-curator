@@ -1,5 +1,7 @@
 <h2>{{ entry().variant.symbol }} {{ entry().variant.transcript }}:{{ entry().variant.hgvs }}</h2>
 
+<app-evidence [entry]="entry()"></app-evidence>
+
 <div class="diseases">
     @for (item of entry().curations; track item.diseaseId) {
         <span class="disease" [class.active]="item === curation()">
@@ -57,6 +59,12 @@
                         <option [value]="option.value" [selected]="option.value === statusValue(info.code)">{{ option.label }}</option>
                     }
                 </select>
+                @if (suggestion(info.code); as s) {
+                    <div class="suggestion">
+                        Suggested: {{ strengthLabel(s.strength) }} · {{ s.reason }}
+                        <button type="button" (click)="accept(s)">Use</button>
+                    </div>
+                }
                 @if (evaluation(info.code); as e) {
                     <textarea #comment rows="2" placeholder="Comment" [attr.aria-label]="info.code + ' comment'"
                         [value]="e.comment ?? ''" (input)="markDirty()"
