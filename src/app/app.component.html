@@ -1,0 +1,12 @@
+<div class="app-shell">
+
+  <main class="content-area">
+    <router-outlet></router-outlet>
+  </main>
+  <lib-shared-footer
+  appName="ACMG Curator"
+  [appVersion]="appVersion()"
+  gitHubIssuesUrl="https://github.com/P2GX/acmg-curator/issues/new"
+  (helpRequested)="handleHelpNavigation()"
+></lib-shared-footer>
+</div>

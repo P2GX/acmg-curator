@@ -1,0 +1,30 @@
+<div class="home-page">
+
+    <div class="home-header">
+        <img src="assets/icon.png" alt="ACMG Curator Logo" class="home-header__logo" />
+
+        <div class="home-header__titles">
+            <h1 class="home-header__h1">
+                <span class="home-header__h1--accent">ACMG Curator</span>
+            </h1>
+            <p class="home-header__subtitle">Variant curation with the ACMG/AMP criteria</p>
+        </div>
+
+        <div class="home-header__orcid">
+            <div class="action-with-help">
+            <button (click)="setBiocuratorOrcid()"
+                class="orcid-btn">
+                    <mat-icon class="scale-75">account_circle</mat-icon>
+                    {{ biocuratorOrcid() || 'Set ORCID' }}
+            </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="home-card">
+        <div class="home-card__section">
+            <h2 class="home-card__section-label">Variants</h2>
+            <p>Loading a variant list is the next step.</p>
+        </div>
+    </div>
+</div>
