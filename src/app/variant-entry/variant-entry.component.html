@@ -1,0 +1,60 @@
+<div class="toolbar">
+    <button class="btn-outline-primary" [disabled]="busy()" (click)="openFile()">Open</button>
+    <button class="btn-primary" [disabled]="busy()" (click)="saveFile()">Save</button>
+    <span class="path">{{ curation.path() || 'New file, not yet saved' }}</span>
+</div>
+
+<div class="card">
+    <form (ngSubmit)="lookupGene()">
+        <label>Gene symbol
+            <input name="symbol" list="known-genes" autocomplete="off" spellcheck="false"
+                [(ngModel)]="symbol" (ngModelChange)="onSymbolChange()" />
+        </label>
+        <datalist id="known-genes">
+            @for (known of knownGenes(); track known) {
+                <option [value]="known"></option>
+            }
+        </datalist>
+        <button type="submit" class="btn-secondary" [disabled]="busy() || !symbol.trim()">Look up</button>
+        @if (gene(); as g) {
+            <span class="gene">{{ g.hgncId }} · MANE Select: {{ g.maneSelect ?? 'none, enter a transcript' }}</span>
+        }
+    </form>
+
+    @if (gene()) {
+        <form (ngSubmit)="addVariant()">
+            <label>Transcript
+                <input name="transcript" spellcheck="false" [(ngModel)]="transcript" />
+            </label>
+            <label>Variant
+                <input name="allele" placeholder="c.123A>G" autocomplete="off" spellcheck="false" [(ngModel)]="allele" />
+            </label>
+            <button type="submit" class="btn-primary" [disabled]="busy() || !transcript.trim() || !allele.trim()">
+                Validate and add
+            </button>
+        </form>
+    }
+    @if (busy()) {
+        <p class="gene">Working …</p>
+    }
+</div>
+
+@if (variants().length) {
+    <table class="card">
+        <thead>
+            <tr><th>Gene</th><th>Transcript</th><th>c./n.</th><th>Protein</th><th>Genomic (hg38)</th><th></th></tr>
+        </thead>
+        <tbody>
+            @for (entry of variants(); track entry.variant.variantKey) {
+                <tr>
+                    <td>{{ entry.variant.symbol }}</td>
+                    <td>{{ entry.variant.transcript }}</td>
+                    <td>{{ entry.variant.hgvs }}</td>
+                    <td>{{ entry.variant.pHgvs }}</td>
+                    <td>{{ entry.variant.gHgvs }}</td>
+                    <td><button type="button" class="remove" (click)="remove(entry.variant.variantKey)">Remove</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

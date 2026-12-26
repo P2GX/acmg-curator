@@ -3,13 +3,14 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { NotificationService, OrcidDialogComponent } from 'ng-hpo-uikit';
+import { VariantEntryComponent } from '../variant-entry/variant-entry.component';
 
 const ORCID_KEY = 'acmg-curator.orcid';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [MatIcon],
+  imports: [MatIcon, VariantEntryComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
