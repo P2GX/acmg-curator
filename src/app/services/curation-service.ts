@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { Curation, CurationFile, Evidence, FrequencyRule, Gene, Thresholds } from '../models/curation';
+import { Curation, CurationFile, Evidence, FrequencyRule, Gene, Thresholds, Verdict } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -58,7 +58,11 @@ export class CurationService {
       ? list.map(c => c.diseaseId === stamped.diseaseId ? stamped : c)
       : [...list, stamped]);
     this.unsavedChanges.markDirty();
-    await invoke('update_curation', { key, curation: stamped });
+    const verdict = await invoke<Verdict | null>('update_curation', { key, curation: stamped }) ?? undefined;
+    this.setCurations(key, list => list.map(c => c.diseaseId === stamped.diseaseId
+      && (c.verdict?.points !== verdict?.points || c.verdict?.classification !== verdict?.classification)
+      ? { ...c, verdict }
+      : c));
   }
 
   async removeCuration(key: string, diseaseId: string): Promise<boolean> {

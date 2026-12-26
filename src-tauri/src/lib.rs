@@ -15,7 +15,7 @@ use std::sync::{Mutex, MutexGuard};
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
 use rarity::FrequencyRule;
-use scoring::Assessment;
+use scoring::{Assessment, Verdict};
 use specification::Thresholds;
 use suggestions::SuggestionSet;
 use tauri::{Emitter, State, WindowEvent};
@@ -125,7 +125,7 @@ fn update_curation(
     key: String,
     curation: Curation,
     state: State<'_, AppState>,
-) -> Result<(), String> {
+) -> Result<Option<Verdict>, String> {
     editing::upsert(&mut *state.file()?, &key, curation)
 }
 

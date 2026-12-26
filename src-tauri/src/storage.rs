@@ -3,13 +3,18 @@
 use std::fs;
 
 use crate::model::{CurationFile, SCHEMA_VERSION};
+use crate::scoring;
 
 pub fn read(path: &str) -> Result<CurationFile, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("Could not read {path}: {e}"))?;
-    let file: CurationFile =
+    let mut file: CurationFile =
         serde_json::from_str(&text).map_err(|e| format!("Not a curation file: {e}"))?;
     if file.schema_version != SCHEMA_VERSION {
         return Err(format!("Unsupported schema version {}", file.schema_version));
+    }
+    // never trust a stored verdict: it follows from the criteria
+    for curation in file.variants.iter_mut().flat_map(|v| &mut v.curations) {
+        curation.verdict = scoring::verdict(&curation.criteria);
     }
     Ok(file)
 }

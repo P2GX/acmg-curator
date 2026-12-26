@@ -42,7 +42,7 @@
 @if (variants().length) {
     <table class="card">
         <thead>
-            <tr><th></th><th>Gene</th><th>Transcript</th><th>c./n.</th><th>Protein</th><th>Genomic (hg38)</th><th></th></tr>
+            <tr><th></th><th>Gene</th><th>Transcript</th><th>c./n.</th><th>Protein</th><th>Genomic (hg38)</th><th>Verdict</th><th></th></tr>
         </thead>
         <tbody>
             @for (entry of variants(); track entry.variant.variantKey) {
@@ -54,6 +54,20 @@
                     <td>{{ entry.variant.hgvs }}</td>
                     <td>{{ entry.variant.pHgvs }}</td>
                     <td>{{ entry.variant.gHgvs }}</td>
+                    <td>
+                        @for (item of entry.curations; track item.diseaseId) {
+                            <div>
+                                @if (item.verdict; as v) {
+                                    <strong>{{ v.classification }}</strong> ({{ v.points }})
+                                } @else {
+                                    Not evaluated
+                                }
+                                <span class="disease">{{ item.diseaseLabel }}</span>
+                            </div>
+                        } @empty {
+                            –
+                        }
+                    </td>
                     <td><button type="button" class="remove" (click)="remove(entry.variant.variantKey)">Remove</button></td>
                 </tr>
             }

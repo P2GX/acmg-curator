@@ -54,6 +54,13 @@ export interface Curation {
   date?: string;
   useGeneralRules?: boolean;
   specification?: string;
+  /** Calculated by the Rust side from the criteria */
+  verdict?: Verdict;
+}
+
+export interface Verdict {
+  points: number;
+  classification: string;
 }
 
 export interface Assessment {

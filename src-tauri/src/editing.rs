@@ -1,6 +1,7 @@
 //! Changes to the curations of a variant.
 
 use crate::model::{Curation, CurationFile};
+use crate::scoring::{self, Verdict};
 
 fn curations<'a>(file: &'a mut CurationFile, key: &str) -> Result<&'a mut Vec<Curation>, String> {
     file.variants
@@ -10,17 +11,23 @@ fn curations<'a>(file: &'a mut CurationFile, key: &str) -> Result<&'a mut Vec<Cu
         .ok_or_else(|| "The variant is no longer in the file".to_string())
 }
 
-/// Replace the curation for the same disease, or add it.
-pub fn upsert(file: &mut CurationFile, key: &str, curation: Curation) -> Result<(), String> {
+/// Replace the curation for the same disease, or add it. Returns its new verdict.
+pub fn upsert(
+    file: &mut CurationFile,
+    key: &str,
+    mut curation: Curation,
+) -> Result<Option<Verdict>, String> {
     if curation.disease_id.trim().is_empty() || curation.disease_label.trim().is_empty() {
         return Err("Disease ID and name are required".to_string());
     }
+    let verdict = scoring::verdict(&curation.criteria);
+    curation.verdict = verdict;
     let list = curations(file, key)?;
     match list.iter_mut().find(|c| c.disease_id == curation.disease_id) {
         Some(existing) => *existing = curation,
         None => list.push(curation),
     }
-    Ok(())
+    Ok(verdict)
 }
 
 pub fn remove(file: &mut CurationFile, key: &str, disease_id: &str) -> Result<(), String> {

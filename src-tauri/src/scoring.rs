@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::model::{Criterion, Evaluation, Status, Strength};
 use crate::specification::Specification;
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Classification {
     #[serde(rename = "Pathogenic")]
     Pathogenic,
@@ -19,6 +19,28 @@ pub enum Classification {
     LikelyBenign,
     #[serde(rename = "Benign")]
     Benign,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Verdict {
+    pub classification: Classification,
+    pub points: i32,
+}
+
+/// None if no criterion has been evaluated.
+pub fn verdict(criteria: &BTreeMap<Criterion, Evaluation>) -> Option<Verdict> {
+    if criteria.is_empty() {
+        return None;
+    }
+    let Assessment {
+        classification,
+        points,
+        ..
+    } = assess(criteria, None);
+    Some(Verdict {
+        classification,
+        points,
+    })
 }
 
 #[derive(Debug, Serialize)]
@@ -130,6 +152,11 @@ mod tests {
             let result = run(met);
             assert_eq!((result.points, result.classification), (*total, *expected), "{met:?}");
         }
+    }
+
+    #[test]
+    fn no_verdict_without_criteria() {
+        assert_eq!(verdict(&BTreeMap::new()), None);
     }
 
     #[test]

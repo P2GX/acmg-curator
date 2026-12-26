@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::evidence::Evidence;
 use crate::rarity::FrequencyRule;
+use crate::scoring::Verdict;
 use crate::specification::Specification;
 
 pub const SCHEMA_VERSION: &str = "1.0";
@@ -82,6 +83,9 @@ pub struct Curation {
     /// The expert panel rules in force at the last change, e.g. "GN043 v2.3"
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub specification: String,
+    /// Calculated from the criteria; absent until one has been evaluated
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<Verdict>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
