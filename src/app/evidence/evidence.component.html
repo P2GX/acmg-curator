@@ -16,7 +16,7 @@
                     {{ g.alleleCount }} / {{ g.alleleNumber }} alleles
                     (AF {{ frequency(g.alleleCount, g.alleleNumber) }}),
                     {{ g.homozygotes }} homozygotes, {{ g.hemizygotes }} hemizygotes.
-                    Filtering AF: {{ g.faf95 ?? 'not calculated' }}
+                    Filtering AF: {{ g.faf95 === null ? 'not calculated' : percent(g.faf95) }}
                     @if (g.faf95Population) { ({{ g.faf95Population }}) }
                     @if (g.filters.length) {
                         <span class="warning">Failed filters: {{ g.filters.join(', ') }}</span>

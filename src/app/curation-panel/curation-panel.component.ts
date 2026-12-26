@@ -2,8 +2,9 @@ import { ChangeDetectorRef, Component, computed, effect, inject, input, signal }
 import { FormsModule } from '@angular/forms';
 import { invoke } from '@tauri-apps/api/core';
 import { NotificationService } from 'ng-hpo-uikit';
-import { Assessment, CuratedVariant, Curation, Evaluation, Status, Strength, Suggestion } from '../models/curation';
+import { Assessment, CuratedVariant, Curation, Evaluation, FrequencyCheck, Status, Strength, Suggestion } from '../models/curation';
 import { EvidenceComponent } from '../evidence/evidence.component';
+import { RarityComponent } from '../rarity/rarity.component';
 import { CurationService } from '../services/curation-service';
 import { CriterionInfo, GROUPS } from './criteria';
 
@@ -18,7 +19,7 @@ const STRENGTH_LABELS: Record<Strength, string> = {
 @Component({
   selector: 'app-curation-panel',
   standalone: true,
-  imports: [FormsModule, EvidenceComponent],
+  imports: [FormsModule, EvidenceComponent, RarityComponent],
   templateUrl: './curation-panel.component.html',
   styleUrl: './curation-panel.component.scss'
 })
@@ -32,6 +33,7 @@ export class CurationPanelComponent {
   readonly groupIndex = signal(0);
   readonly diseaseId = signal('');
   readonly assessment = signal<Assessment | null>(null);
+  readonly frequencyCheck = signal<FrequencyCheck | null>(null);
   newDiseaseId = '';
   newDiseaseLabel = '';
 
@@ -46,7 +48,27 @@ export class CurationPanelComponent {
     return [...new Map(all.map(c => [c.diseaseId, c.diseaseLabel]))];
   });
 
+  /** The frequency rule for this gene and disease, if one has been entered. */
+  readonly rule = computed(() => this.service.file().frequencyRules?.find(r =>
+    r.gene === this.entry().variant.symbol && r.diseaseId === this.curation()?.diseaseId));
+
   constructor() {
+    effect(() => {
+      const key = this.entry().variant.variantKey;
+      const diseaseId = this.curation()?.diseaseId;
+      // run again when the gnomAD values or the rule change
+      this.entry().evidence;
+      const rule = this.rule();
+      this.frequencyCheck.set(null);
+      if (!diseaseId || !rule) return;
+      invoke<FrequencyCheck | null>('check_frequency', { key, diseaseId })
+        .then(result => {
+          if (this.rule() === rule && this.entry().variant.variantKey === key) {
+            this.frequencyCheck.set(result);
+          }
+        })
+        .catch(error => this.showError(error));
+    });
     effect(() => {
       const criteria = this.curation()?.criteria;
       if (!criteria) {
@@ -127,7 +149,11 @@ export class CurationPanelComponent {
   }
 
   suggestion(code: string): Suggestion | undefined {
-    return this.entry().evidence?.suggestions?.find(s => s.code === code);
+    // a rule for this gene and disease replaces the general frequency suggestions
+    const list = this.rule() && ['BA1', 'BS1', 'PM2'].includes(code)
+      ? this.frequencyCheck()?.suggestions
+      : this.entry().evidence?.suggestions;
+    return list?.find(s => s.code === code);
   }
 
   strengthLabel(strength: Strength): string {

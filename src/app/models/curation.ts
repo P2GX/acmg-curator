@@ -28,6 +28,7 @@ export interface CuratedVariant {
 }
 
 export interface CurationFile {
+  frequencyRules?: FrequencyRule[];
   schemaVersion: string;
   genes: Record<string, Gene>;
   variants: CuratedVariant[];
@@ -89,4 +90,26 @@ export interface Suggestion {
   code: string;
   strength: Strength;
   reason: string;
+}
+
+/** Matches src-tauri/src/rarity.rs. Frequencies are fractions. */
+export interface FrequencyRule {
+  gene: string;
+  diseaseId: string;
+  ba1: number;
+  bs1?: number;
+  estimate?: {
+    inheritance: 'dominant' | 'recessive';
+    oneIn: number;
+    geneShare: number;
+    alleleShare: number;
+    penetrance: number;
+  };
+  pm2Max: number;
+  source: string;
+}
+
+export interface FrequencyCheck {
+  bs1: number;
+  suggestions: Suggestion[];
 }

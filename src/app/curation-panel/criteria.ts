@@ -19,7 +19,7 @@ export const GROUPS: CriterionGroup[] = [
   {
     name: 'Population data',
     criteria: [
-      c('BA1', 'standAlone', 'Allele frequency above 5% in population databases'),
+      c('BA1', 'standAlone', 'Stand-alone benign frequency: above 5%, or lower if an expert panel says so'),
       c('BS1', 'strong', 'Allele frequency higher than expected for the disorder'),
       c('BS2', 'strong', 'Seen in healthy adults although full penetrance is expected early'),
       c('PM2', 'supporting', 'Absent or extremely rare in population databases'),

@@ -6,6 +6,7 @@ use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use serde::{Deserialize, Serialize};
 
 use crate::evidence::Evidence;
+use crate::rarity::FrequencyRule;
 
 pub const SCHEMA_VERSION: &str = "1.0";
 
@@ -18,6 +19,9 @@ pub struct CurationFile {
     pub genes: BTreeMap<String, Gene>,
     #[serde(default)]
     pub variants: Vec<CuratedVariant>,
+    /// At most one for each gene and disease
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frequency_rules: Vec<FrequencyRule>,
 }
 
 impl Default for CurationFile {
@@ -26,6 +30,7 @@ impl Default for CurationFile {
             schema_version: SCHEMA_VERSION.to_string(),
             genes: BTreeMap::new(),
             variants: Vec::new(),
+            frequency_rules: Vec::new(),
         }
     }
 }

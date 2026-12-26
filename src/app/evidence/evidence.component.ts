@@ -32,6 +32,10 @@ export class EvidenceComponent {
     return total ? (count / total).toExponential(2) : 'no data';
   }
 
+  percent(fraction: number): string {
+    return `${Number((fraction * 100).toPrecision(3))}% (${fraction.toExponential(2)})`;
+  }
+
   openGnomad(variantId: string): void {
     this.open(`https://gnomad.broadinstitute.org/variant/${variantId}?dataset=gnomad_r4`);
   }

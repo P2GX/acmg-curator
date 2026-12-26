@@ -3,6 +3,7 @@ mod evidence;
 mod hgnc;
 mod model;
 mod omim;
+mod rarity;
 mod scoring;
 mod storage;
 
@@ -11,6 +12,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
+use rarity::{FrequencyCheck, FrequencyRule};
 use scoring::Assessment;
 use tauri::{Emitter, State, WindowEvent};
 
@@ -167,6 +169,39 @@ async fn fetch_evidence(
     Ok(found)
 }
 
+/// Add the rule, or replace the one for the same gene and disease.
+#[tauri::command]
+fn set_frequency_rule(
+    rule: FrequencyRule,
+    state: State<'_, AppState>,
+) -> Result<Vec<FrequencyRule>, String> {
+    rule.validate()?;
+    let mut file = state.file()?;
+    file.frequency_rules
+        .retain(|r| r.gene != rule.gene || r.disease_id != rule.disease_id);
+    file.frequency_rules.push(rule);
+    Ok(file.frequency_rules.clone())
+}
+
+/// `None` if there is no rule or gnomAD has not been fetched.
+#[tauri::command]
+fn check_frequency(
+    key: String,
+    disease_id: String,
+    state: State<'_, AppState>,
+) -> Result<Option<FrequencyCheck>, String> {
+    let file = state.file()?;
+    let Some(entry) = file.variants.iter().find(|v| v.variant.variant_key() == key) else {
+        return Ok(None);
+    };
+    let gnomad = entry.evidence.as_ref().and_then(|e| e.gnomad.as_ref());
+    let rule = file
+        .frequency_rules
+        .iter()
+        .find(|r| r.gene == entry.variant.symbol() && r.disease_id == disease_id);
+    Ok(rule.zip(gnomad).and_then(|(r, g)| r.check(g)))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -183,7 +218,9 @@ pub fn run() {
             remove_curation,
             assess,
             parse_omim,
-            fetch_evidence
+            fetch_evidence,
+            set_frequency_rule,
+            check_frequency
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

@@ -50,6 +50,9 @@
 
     <!-- tracked by disease, so that no field keeps text from another curation -->
     @for (disease of [current.diseaseId]; track disease) {
+        @if (groupIndex() === 0) {
+            <app-rarity [entry]="entry()" [diseaseId]="disease" [rule]="rule()" [check]="frequencyCheck()"></app-rarity>
+        }
         @for (info of groups[groupIndex()].criteria; track info.code) {
             <div class="criterion">
                 <div><strong>{{ info.code }}</strong> {{ info.text }}</div>
@@ -62,6 +65,9 @@
                 @if (suggestion(info.code); as s) {
                     <div class="suggestion">
                         Suggested: {{ strengthLabel(s.strength) }} · {{ s.reason }}
+                        @if (!rule() && (info.code === 'BA1' || info.code === 'PM2')) {
+                            (general rule; no thresholds set for this gene and disease)
+                        }
                         <button type="button" (click)="accept(s)">Use</button>
                     </div>
                 }
