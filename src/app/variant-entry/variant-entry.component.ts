@@ -1,13 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NotificationService } from 'ng-hpo-uikit';
+import { CurationPanelComponent } from '../curation-panel/curation-panel.component';
 import { Gene } from '../models/curation';
 import { CurationService } from '../services/curation-service';
 
 @Component({
   selector: 'app-variant-entry',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CurationPanelComponent],
   templateUrl: './variant-entry.component.html',
   styleUrl: './variant-entry.component.scss'
 })
@@ -21,6 +22,8 @@ export class VariantEntryComponent {
   readonly gene = signal<Gene | null>(null);
   readonly busy = signal(false);
   readonly variants = computed(() => this.curation.file().variants);
+  readonly selected = computed(() =>
+    this.variants().find(v => v.variant.variantKey === this.curation.selectedKey()));
   readonly knownGenes = computed(() => Object.keys(this.curation.file().genes));
 
   onSymbolChange(): void {

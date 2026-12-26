@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CurationFile, Gene } from '../models/curation';
+import { Curation, CurationFile, Gene } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -13,6 +13,8 @@ export class CurationService {
 
   readonly file = signal<CurationFile>({ schemaVersion: '1.0', genes: {}, variants: [] });
   readonly path = signal('');
+  /** variantKey of the variant being curated */
+  readonly selectedKey = signal('');
 
   async open(): Promise<void> {
     if (this.unsavedChanges.hasUnsavedChanges()) {
@@ -26,6 +28,7 @@ export class CurationService {
     if (!path) return;
     this.file.set(await invoke<CurationFile>('open_curation', { path }));
     this.path.set(path);
+    this.selectedKey.set('');
     this.unsavedChanges.markSaved();
   }
 
@@ -37,6 +40,46 @@ export class CurationService {
     this.path.set(path);
     this.unsavedChanges.markSaved();
     return true;
+  }
+
+  /** Stores the curation for one disease of a variant. */
+  async updateCuration(key: string, curation: Curation): Promise<void> {
+    const stamped: Curation = {
+      ...curation,
+      curatorOrcid: localStorage.getItem('acmg-curator.orcid') ?? '',
+      date: new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
+    };
+    this.setCurations(key, list => list.some(c => c.diseaseId === stamped.diseaseId)
+      ? list.map(c => c.diseaseId === stamped.diseaseId ? stamped : c)
+      : [...list, stamped]);
+    this.unsavedChanges.markDirty();
+    await invoke('update_curation', { key, curation: stamped });
+  }
+
+  async removeCuration(key: string, diseaseId: string): Promise<boolean> {
+    const confirmed = await ask('Remove the curation for this disease?', {
+      title: 'Remove curation',
+      kind: 'warning'
+    });
+    if (!confirmed) return false;
+    await invoke('remove_curation', { key, diseaseId });
+    this.setCurations(key, list => list.filter(c => c.diseaseId !== diseaseId));
+    this.unsavedChanges.markDirty();
+    return true;
+  }
+
+  /** Called while typing, so that closing the window warns. */
+  markDirty(): void {
+    this.unsavedChanges.markDirty();
+  }
+
+  private setCurations(key: string, change: (list: Curation[]) => Curation[]): void {
+    this.file.update(file => ({
+      ...file,
+      variants: file.variants.map(v => v.variant.variantKey === key
+        ? { ...v, curations: change(v.curations) }
+        : v)
+    }));
   }
 
   async lookupGene(input: string): Promise<Gene> {

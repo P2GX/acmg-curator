@@ -42,11 +42,13 @@
 @if (variants().length) {
     <table class="card">
         <thead>
-            <tr><th>Gene</th><th>Transcript</th><th>c./n.</th><th>Protein</th><th>Genomic (hg38)</th><th></th></tr>
+            <tr><th></th><th>Gene</th><th>Transcript</th><th>c./n.</th><th>Protein</th><th>Genomic (hg38)</th><th></th></tr>
         </thead>
         <tbody>
             @for (entry of variants(); track entry.variant.variantKey) {
-                <tr>
+                <tr [class.selected]="entry.variant.variantKey === curation.selectedKey()">
+                    <td><button type="button" class="select"
+                        (click)="curation.selectedKey.set(entry.variant.variantKey)">Curate</button></td>
                     <td>{{ entry.variant.symbol }}</td>
                     <td>{{ entry.variant.transcript }}</td>
                     <td>{{ entry.variant.hgvs }}</td>
@@ -57,4 +59,10 @@
             }
         </tbody>
     </table>
+}
+
+@if (selected(); as entry) {
+    @for (key of [entry.variant.variantKey]; track key) {
+        <app-curation-panel [entry]="entry"></app-curation-panel>
+    }
 }

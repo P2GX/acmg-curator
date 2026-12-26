@@ -64,3 +64,14 @@ td {
   color: #b91c1c;
   cursor: pointer;
 }
+
+tr.selected {
+  background: #eff6ff;
+}
+
+.select {
+  border: none;
+  background: none;
+  color: #2563eb;
+  cursor: pointer;
+}

@@ -1,0 +1,85 @@
+<h2>{{ entry().variant.symbol }} {{ entry().variant.transcript }}:{{ entry().variant.hgvs }}</h2>
+
+<div class="diseases">
+    @for (item of entry().curations; track item.diseaseId) {
+        <span class="disease" [class.active]="item === curation()">
+            <button type="button" (click)="diseaseId.set(item.diseaseId)">{{ item.diseaseLabel }} ({{ item.diseaseId }})</button>
+            <button type="button" [attr.aria-label]="'Remove ' + item.diseaseLabel" (click)="removeDisease(item.diseaseId)">×</button>
+        </span>
+    }
+</div>
+
+<form (ngSubmit)="addDisease()">
+    <label class="paste">Paste from OMIM
+        <input name="omimPaste" placeholder="📋 Paste a phenotype row here" autocomplete="off"
+            (paste)="onOmimPaste($event)" />
+    </label>
+    <label>Disease ID
+        <input name="newDiseaseId" list="known-diseases" placeholder="OMIM:163950" autocomplete="off"
+            [(ngModel)]="newDiseaseId" (ngModelChange)="onNewDiseaseId()" />
+    </label>
+    <datalist id="known-diseases">
+        @for (known of knownDiseases(); track known[0]) {
+            <option [value]="known[0]">{{ known[1] }}</option>
+        }
+    </datalist>
+    <label class="wide">Disease name <input name="newDiseaseLabel" [(ngModel)]="newDiseaseLabel" /></label>
+    <button type="submit" class="btn-secondary">Add disease</button>
+</form>
+
+@if (curation(); as current) {
+    @if (assessment(); as result) {
+        <div class="result" aria-live="polite">
+            <strong>{{ result.classification }}</strong>
+            <span>Points: {{ result.points }}</span>
+            @for (warning of result.warnings; track warning) {
+                <span class="warning">{{ warning }}</span>
+            }
+        </div>
+    }
+
+    <nav>
+        @for (group of groups; track group.name; let i = $index) {
+            <button type="button" [class.active]="i === groupIndex()" (click)="groupIndex.set(i)">
+                {{ group.name }} <small>{{ evaluated(i) }}/{{ group.criteria.length }}</small>
+            </button>
+        }
+    </nav>
+
+    <!-- tracked by disease, so that no field keeps text from another curation -->
+    @for (disease of [current.diseaseId]; track disease) {
+        @for (info of groups[groupIndex()].criteria; track info.code) {
+            <div class="criterion">
+                <div><strong>{{ info.code }}</strong> {{ info.text }}</div>
+                <select [attr.aria-label]="info.code + ' status'" #status
+                    (change)="setStatus(info.code, status.value)">
+                    @for (option of options(info); track option.value) {
+                        <option [value]="option.value" [selected]="option.value === statusValue(info.code)">{{ option.label }}</option>
+                    }
+                </select>
+                @if (evaluation(info.code); as e) {
+                    <textarea #comment rows="2" placeholder="Comment" [attr.aria-label]="info.code + ' comment'"
+                        [value]="e.comment ?? ''" (input)="markDirty()"
+                        (change)="setCriterionComment(info.code, comment.value)"></textarea>
+                    <input #pmids placeholder="PMIDs (optional)" [attr.aria-label]="info.code + ' PMIDs'"
+                        [value]="e.pmids?.join(', ') ?? ''" (input)="markDirty()"
+                        (change)="setPmids(info.code, pmids.value)" />
+                }
+            </div>
+        }
+
+        <label class="overall">Overall comment
+            <textarea #overall rows="3" [value]="current.comment ?? ''" (input)="markDirty()"
+                (change)="setComment(overall.value)"></textarea>
+        </label>
+    }
+
+    <div class="steps">
+        <button type="button" class="btn-outline-cancel" [disabled]="groupIndex() === 0"
+            (click)="groupIndex.set(groupIndex() - 1)">Previous group</button>
+        <button type="button" class="btn-primary" [disabled]="groupIndex() === groups.length - 1"
+            (click)="groupIndex.set(groupIndex() + 1)">Next group</button>
+    </div>
+} @else {
+    <p class="hint">Add a disease to start the ACMG criteria.</p>
+}

@@ -1,11 +1,16 @@
+mod editing;
 mod hgnc;
 mod model;
+mod omim;
+mod scoring;
 mod storage;
 
+use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
-use model::{CuratedVariant, CurationFile, Gene};
+use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
+use scoring::Assessment;
 use tauri::{Emitter, State, WindowEvent};
 
 /// The curation file that is being edited.
@@ -107,6 +112,34 @@ fn remove_variant(key: String, state: State<'_, AppState>) -> Result<CurationFil
     Ok(file.clone())
 }
 
+#[tauri::command]
+fn update_curation(
+    key: String,
+    curation: Curation,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    editing::upsert(&mut *state.file()?, &key, curation)
+}
+
+#[tauri::command]
+fn remove_curation(
+    key: String,
+    disease_id: String,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    editing::remove(&mut *state.file()?, &key, &disease_id)
+}
+
+#[tauri::command]
+fn assess(criteria: BTreeMap<Criterion, Evaluation>) -> Assessment {
+    scoring::assess(&criteria)
+}
+
+#[tauri::command]
+fn parse_omim(text: String) -> Result<omim::Disease, String> {
+    omim::parse(&text)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -118,7 +151,11 @@ pub fn run() {
             save_curation,
             lookup_gene,
             add_variant,
-            remove_variant
+            remove_variant,
+            update_curation,
+            remove_curation,
+            assess,
+            parse_omim
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {

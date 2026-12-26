@@ -23,11 +23,36 @@ export interface HgvsVariant {
 
 export interface CuratedVariant {
   variant: HgvsVariant;
-  curations: unknown[];
+  curations: Curation[];
 }
 
 export interface CurationFile {
   schemaVersion: string;
   genes: Record<string, Gene>;
   variants: CuratedVariant[];
+}
+
+export type Strength = 'supporting' | 'moderate' | 'strong' | 'veryStrong' | 'standAlone';
+
+export type Status = 'notMet' | 'notApplicable' | { met: Strength };
+
+export interface Evaluation {
+  status: Status;
+  comment?: string;
+  pmids?: string[];
+}
+
+export interface Curation {
+  diseaseId: string;
+  diseaseLabel: string;
+  criteria: Record<string, Evaluation>;
+  comment?: string;
+  curatorOrcid?: string;
+  date?: string;
+}
+
+export interface Assessment {
+  points: number;
+  classification: string;
+  warnings: string[];
 }

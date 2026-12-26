@@ -1,0 +1,193 @@
+import { ChangeDetectorRef, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { invoke } from '@tauri-apps/api/core';
+import { NotificationService } from 'ng-hpo-uikit';
+import { Assessment, CuratedVariant, Curation, Evaluation, Status, Strength } from '../models/curation';
+import { CurationService } from '../services/curation-service';
+import { CriterionInfo, GROUPS } from './criteria';
+
+const STRENGTH_LABELS: Record<Strength, string> = {
+  supporting: 'Supporting',
+  moderate: 'Moderate',
+  strong: 'Strong',
+  veryStrong: 'Very strong',
+  standAlone: 'Stand-alone'
+};
+
+@Component({
+  selector: 'app-curation-panel',
+  standalone: true,
+  imports: [FormsModule],
+  templateUrl: './curation-panel.component.html',
+  styleUrl: './curation-panel.component.scss'
+})
+export class CurationPanelComponent {
+  private service = inject(CurationService);
+  private notificationService = inject(NotificationService);
+  private changeDetector = inject(ChangeDetectorRef);
+
+  readonly entry = input.required<CuratedVariant>();
+  readonly groups = GROUPS;
+  readonly groupIndex = signal(0);
+  readonly diseaseId = signal('');
+  readonly assessment = signal<Assessment | null>(null);
+  newDiseaseId = '';
+  newDiseaseLabel = '';
+
+  readonly curation = computed(() => {
+    const list = this.entry().curations;
+    return list.find(c => c.diseaseId === this.diseaseId()) ?? list[0];
+  });
+
+  /** Diseases used anywhere in the file, offered when adding one. */
+  readonly knownDiseases = computed(() => {
+    const all = this.service.file().variants.flatMap(v => v.curations);
+    return [...new Map(all.map(c => [c.diseaseId, c.diseaseLabel]))];
+  });
+
+  constructor() {
+    effect(() => {
+      const criteria = this.curation()?.criteria;
+      if (!criteria) {
+        this.assessment.set(null);
+        return;
+      }
+      invoke<Assessment>('assess', { criteria })
+        .then(result => {
+          // ignore a late answer for criteria that have changed since
+          if (this.curation()?.criteria === criteria) this.assessment.set(result);
+        })
+        .catch(error => this.showError(error));
+    });
+  }
+
+  onNewDiseaseId(): void {
+    const known = this.knownDiseases().find(([id]) => id === this.newDiseaseId.trim());
+    if (known) this.newDiseaseLabel = known[1];
+  }
+
+  /** Fill the disease fields from text copied from OMIM. */
+  async onOmimPaste(event: ClipboardEvent): Promise<void> {
+    // read the clipboard here, because a text field would drop line breaks
+    event.preventDefault();
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    try {
+      const disease = await invoke<{ diseaseId: string; diseaseLabel: string }>('parse_omim', { text });
+      this.newDiseaseId = disease.diseaseId;
+      this.newDiseaseLabel = disease.diseaseLabel;
+      this.changeDetector.markForCheck();
+    } catch (error: unknown) {
+      this.showError(error);
+    }
+  }
+
+  async addDisease(): Promise<void> {
+    const diseaseId = this.newDiseaseId.trim();
+    const diseaseLabel = this.newDiseaseLabel.trim();
+    if (!/^[A-Za-z]+:\d+$/.test(diseaseId) || !diseaseLabel) {
+      this.showError('Enter a disease ID such as OMIM:163950 and its name');
+      return;
+    }
+    if (this.entry().curations.some(c => c.diseaseId === diseaseId)) {
+      this.showError('This variant already has a curation for that disease');
+      return;
+    }
+    await this.store({ diseaseId, diseaseLabel, criteria: {} });
+    this.diseaseId.set(diseaseId);
+    this.newDiseaseId = '';
+    this.newDiseaseLabel = '';
+  }
+
+  async removeDisease(diseaseId: string): Promise<void> {
+    try {
+      await this.service.removeCuration(this.entry().variant.variantKey, diseaseId);
+    } catch (error: unknown) {
+      this.showError(error);
+    }
+  }
+
+  options(info: CriterionInfo): { value: string; label: string }[] {
+    const strengths: Strength[] = info.code === 'BA1' ? ['standAlone']
+      : info.code.startsWith('B') ? ['supporting', 'moderate', 'strong']
+      : ['supporting', 'moderate', 'strong', 'veryStrong'];
+    return [
+      { value: '', label: 'Not evaluated' },
+      { value: 'notMet', label: 'Not met' },
+      { value: 'notApplicable', label: 'Not applicable' },
+      ...strengths.map(s => ({
+        value: s,
+        label: `Met: ${STRENGTH_LABELS[s]}${s === info.defaultStrength ? ' (default)' : ''}`
+      }))
+    ];
+  }
+
+  evaluation(code: string): Evaluation | undefined {
+    return this.curation()?.criteria[code];
+  }
+
+  statusValue(code: string): string {
+    const status = this.evaluation(code)?.status;
+    if (!status) return '';
+    return typeof status === 'string' ? status : status.met;
+  }
+
+  evaluated(groupIndex: number): number {
+    return this.groups[groupIndex].criteria.filter(c => this.evaluation(c.code)).length;
+  }
+
+  setStatus(code: string, value: string): void {
+    const curation = this.curation();
+    if (!curation) return;
+    const criteria = { ...curation.criteria };
+    if (value === '') {
+      delete criteria[code];
+    } else {
+      const status: Status = value === 'notMet' || value === 'notApplicable'
+        ? value
+        : { met: value as Strength };
+      criteria[code] = { ...criteria[code], status };
+    }
+    this.store({ ...curation, criteria });
+  }
+
+  setCriterionComment(code: string, comment: string): void {
+    this.changeEvaluation(code, { comment: comment.trim() });
+  }
+
+  setPmids(code: string, text: string): void {
+    const pmids = text.split(/[\s,;]+/).filter(Boolean).map(p => p.replace(/^PMID:/i, ''));
+    if (pmids.some(p => !/^\d+$/.test(p))) {
+      this.showError('PMIDs must be numbers, separated by commas. Not stored.');
+      return;
+    }
+    this.changeEvaluation(code, { pmids });
+  }
+
+  setComment(comment: string): void {
+    const curation = this.curation();
+    if (curation) this.store({ ...curation, comment: comment.trim() });
+  }
+
+  markDirty(): void {
+    this.service.markDirty();
+  }
+
+  private changeEvaluation(code: string, change: Partial<Evaluation>): void {
+    const curation = this.curation();
+    const evaluation = curation?.criteria[code];
+    if (!curation || !evaluation) return;
+    this.store({ ...curation, criteria: { ...curation.criteria, [code]: { ...evaluation, ...change } } });
+  }
+
+  private async store(curation: Curation): Promise<void> {
+    try {
+      await this.service.updateCuration(this.entry().variant.variantKey, curation);
+    } catch (error: unknown) {
+      this.showError(error);
+    }
+  }
+
+  private showError(error: unknown): void {
+    this.notificationService.showError(String(error));
+  }
+}
