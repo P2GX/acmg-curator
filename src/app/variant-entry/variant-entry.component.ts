@@ -6,6 +6,7 @@ import { CnvPanelComponent } from '../cnv-panel/cnv-panel.component';
 import { CnvKind, Gene } from '../models/curation';
 import { RepeatPanelComponent } from '../repeat-panel/repeat-panel.component';
 import { CurationService } from '../services/curation-service';
+import { compareHgvs, matchingGenes } from './variant-order';
 
 @Component({
   selector: 'app-variant-entry',
@@ -22,7 +23,11 @@ export class VariantEntryComponent {
   transcript = '';
   allele = '';
   repeat = '';
-  readonly repeats = computed(() => this.curation.file().repeatVariants ?? []);
+  /** What is typed in the gene field; the lists show only matching genes */
+  readonly geneFilter = signal('');
+  private readonly shownGenes = computed(() => matchingGenes(this.knownGenes(), this.geneFilter()));
+  readonly repeats = computed(() => this.shown(this.curation.file().repeatVariants ?? [], v => v.gene)
+    .sort((a, b) => a.gene.localeCompare(b.gene) || compareHgvs(a.hgvs, b.hgvs)));
   readonly selectedRepeat = computed(() =>
     this.repeats().find(v => v.key === this.curation.selectedRepeatKey()));
   cnvKind: CnvKind = 'DUP';
@@ -31,16 +36,34 @@ export class VariantEntryComponent {
   cnvStart: number | null = null;
   cnvEnd: number | null = null;
   readonly gene = signal<Gene | null>(null);
-  readonly copyNumberVariants = computed(() => this.curation.file().copyNumberVariants ?? []);
+  readonly copyNumberVariants = computed(() =>
+    this.shown(this.curation.file().copyNumberVariants ?? [], v => v.variant.geneSymbol)
+      .sort((a, b) => a.variant.geneSymbol.localeCompare(b.variant.geneSymbol)
+        || (a.coordinates?.start ?? 0) - (b.coordinates?.start ?? 0)
+        || a.variant.label.localeCompare(b.variant.label)));
   readonly selectedCnv = computed(() =>
     this.copyNumberVariants().find(v => v.variant.variantKey === this.curation.selectedCnvKey()));
   readonly busy = signal(false);
-  readonly variants = computed(() => this.curation.file().variants);
+  readonly variants = computed(() => this.shown(this.curation.file().variants, v => v.variant.symbol)
+    .sort((a, b) => a.variant.symbol.localeCompare(b.variant.symbol)
+      || compareHgvs(a.variant.hgvs, b.variant.hgvs)));
+  /** Variants of other genes that the filter leaves out */
+  readonly hidden = computed(() => {
+    const file = this.curation.file();
+    const total = file.variants.length + (file.copyNumberVariants?.length ?? 0) + (file.repeatVariants?.length ?? 0);
+    return total - this.variants().length - this.copyNumberVariants().length - this.repeats().length;
+  });
   readonly selected = computed(() =>
     this.variants().find(v => v.variant.variantKey === this.curation.selectedKey()));
   readonly knownGenes = computed(() => Object.keys(this.curation.file().genes));
 
+  showAllGenes(): void {
+    this.symbol = '';
+    this.onSymbolChange();
+  }
+
   onSymbolChange(): void {
+    this.geneFilter.set(this.symbol);
     this.gene.set(null);
     this.transcript = '';
   }
@@ -49,6 +72,7 @@ export class VariantEntryComponent {
     return this.run(async () => {
       const gene = await this.curation.lookupGene(this.symbol);
       this.symbol = gene.symbol;
+      this.geneFilter.set(gene.symbol);
       this.transcript = gene.maneSelect ?? '';
       this.gene.set(gene);
     });
@@ -102,8 +126,7 @@ export class VariantEntryComponent {
   openFile(): Promise<void> {
     return this.run(async () => {
       await this.curation.open();
-      this.symbol = '';
-      this.onSymbolChange();
+      this.showAllGenes();
     });
   }
 
@@ -117,6 +140,11 @@ export class VariantEntryComponent {
 
   remove(key: string): Promise<void> {
     return this.run(() => this.curation.removeVariant(key));
+  }
+
+  private shown<T>(list: T[], gene: (item: T) => string): T[] {
+    const genes = this.shownGenes();
+    return genes ? list.filter(item => genes.has(gene(item))) : [...list];
   }
 
   /** One request at a time, with errors shown to the curator. */

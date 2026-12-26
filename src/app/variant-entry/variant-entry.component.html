@@ -65,6 +65,13 @@
     }
 </div>
 
+@if (hidden()) {
+    <p class="filtered">
+        {{ hidden() }} {{ hidden() === 1 ? 'variant' : 'variants' }} of other genes hidden.
+        <button type="button" class="select" (click)="showAllGenes()">Show all</button>
+    </p>
+}
+
 @if (variants().length) {
     <table class="card">
         <thead>
