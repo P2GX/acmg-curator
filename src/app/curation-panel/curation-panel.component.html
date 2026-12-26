@@ -1,5 +1,11 @@
 <h2>{{ entry().variant.symbol }} {{ entry().variant.transcript }}:{{ entry().variant.hgvs }}</h2>
 
+@if (residue(); as position) {
+    <button type="button" class="btn-outline-primary residue" (click)="openResidueSearch(position)">
+        ClinVar: other variants at {{ position }}
+    </button>
+}
+
 <app-evidence [entry]="entry()"></app-evidence>
 
 <div class="diseases">
@@ -65,6 +71,11 @@
                         <option [value]="option.value" [selected]="option.value === statusValue(info.code)">{{ option.label }}</option>
                     }
                 </select>
+                @if ((info.code === 'PS1' || info.code === 'PM5') && residue()) {
+                    <button type="button" class="residue-link" (click)="openResidueSearch(residue()!)">
+                        ClinVar: other variants at {{ residue() }}
+                    </button>
+                }
                 @if (spec()?.criteria?.[info.code]; as panel) {
                     <div class="panel-rule">
                         @if (!panel.applicable) {

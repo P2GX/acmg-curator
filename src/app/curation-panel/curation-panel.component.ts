@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { invoke } from '@tauri-apps/api/core';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { NotificationService } from 'ng-hpo-uikit';
 import { Assessment, CuratedVariant, Curation, Evaluation, Status, Strength, Suggestion, SuggestionSet } from '../models/curation';
 import { EvidenceComponent } from '../evidence/evidence.component';
@@ -8,6 +9,7 @@ import { SpecificationComponent } from '../specification/specification.component
 import { RarityComponent } from '../rarity/rarity.component';
 import { CurationService } from '../services/curation-service';
 import { CriterionInfo, GROUPS } from './criteria';
+import { clinvarResidueUrl, residue } from './residue';
 
 const STRENGTH_LABELS: Record<Strength, string> = {
   supporting: 'Supporting',
@@ -37,6 +39,14 @@ export class CurationPanelComponent {
   readonly suggestions = signal<SuggestionSet | null>(null);
   newDiseaseId = '';
   newDiseaseLabel = '';
+
+  /** e.g. Gln510; undefined if the variant does not change the protein */
+  readonly residue = computed(() => residue(this.entry().variant.pHgvs));
+
+  openResidueSearch(position: string): void {
+    openUrl(clinvarResidueUrl(this.entry().variant.symbol, position))
+      .catch(error => this.showError(error));
+  }
 
   readonly curation = computed(() => {
     const list = this.entry().curations;

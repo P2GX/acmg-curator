@@ -132,6 +132,22 @@ nav button {
   }
 }
 
+.residue {
+  margin-bottom: 1rem;
+}
+
+.residue-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .overall {
   margin: 1rem 0;
 }
