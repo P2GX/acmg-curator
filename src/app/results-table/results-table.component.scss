@@ -1,0 +1,54 @@
+/* wider than the page column, since there are many columns */
+:host {
+  display: block;
+  width: 96vw;
+  margin-left: calc(50% - 48vw);
+}
+
+.scroll {
+  overflow: auto;
+  max-height: 75vh;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  background: white;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+th,
+td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+}
+
+/* long texts wrap */
+td.criteria,
+td.clinvar,
+td.disease,
+td.validity,
+td.comment {
+  white-space: normal;
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+td.gene,
+td.assessment {
+  font-weight: 600;
+}
+
+.actions {
+  margin: 0 0 0.5rem;
+}

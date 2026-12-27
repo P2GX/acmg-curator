@@ -64,6 +64,12 @@ fn save_curation(path: String, state: State<'_, AppState>) -> Result<(), String>
     storage::write(&path, &*state.file()?)
 }
 
+/// Write the results table to a file the curator chose.
+#[tauri::command]
+fn export_tsv(path: String, content: String) -> Result<(), String> {
+    std::fs::write(&path, content).map_err(|e| format!("Could not write {path}: {e}"))
+}
+
 /// Return the gene from the file, or fetch it from HGNC and remember it.
 #[tauri::command]
 async fn lookup_gene(symbol: String, state: State<'_, AppState>) -> Result<CurationFile, String> {
@@ -466,6 +472,7 @@ pub fn run() {
             remove_cnv,
             fetch_dosage,
             fetch_validity,
+            export_tsv,
             confirm_validity,
             remove_validity,
             add_repeat,

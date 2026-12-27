@@ -38,6 +38,14 @@ export class CurationService {
   }
 
   /** Returns false if the curator cancelled. */
+  /** False if the curator cancelled */
+  async exportTsv(content: string): Promise<boolean> {
+    const path = await save({ filters: [{ name: 'TSV', extensions: ['tsv'] }], defaultPath: 'curation.tsv' });
+    if (!path) return false;
+    await invoke('export_tsv', { path, content });
+    return true;
+  }
+
   async save(): Promise<boolean> {
     // a field that still has the focus stores its value when it loses it
     (document.activeElement as HTMLElement | null)?.blur();

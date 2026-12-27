@@ -1,4 +1,9 @@
-<h2>{{ entry().variant.symbol }} {{ entry().variant.transcript }}:{{ entry().variant.hgvs }}</h2>
+<h2>
+    {{ entry().variant.symbol }} {{ entry().variant.transcript }}:{{ entry().variant.hgvs }}
+    @if (entry().variant.pHgvs; as protein) {
+        <span class="protein">{{ protein }}</span>
+    }
+</h2>
 
 @if (residue(); as position) {
     <button type="button" class="btn-outline-primary residue" (click)="openResidueSearch(position)">

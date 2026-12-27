@@ -6,13 +6,14 @@ import { CurationPanelComponent } from '../curation-panel/curation-panel.compone
 import { CnvPanelComponent } from '../cnv-panel/cnv-panel.component';
 import { CnvKind, Gene, ValidityAssertion, ValidityEntry } from '../models/curation';
 import { RepeatPanelComponent } from '../repeat-panel/repeat-panel.component';
+import { ResultsTableComponent } from '../results-table/results-table.component';
 import { CurationService } from '../services/curation-service';
 import { compareHgvs, matchingGenes } from './variant-order';
 
 @Component({
   selector: 'app-variant-entry',
   standalone: true,
-  imports: [FormsModule, CurationPanelComponent, CnvPanelComponent, RepeatPanelComponent],
+  imports: [FormsModule, CurationPanelComponent, CnvPanelComponent, RepeatPanelComponent, ResultsTableComponent],
   templateUrl: './variant-entry.component.html',
   styleUrl: './variant-entry.component.scss'
 })
@@ -20,6 +21,7 @@ export class VariantEntryComponent {
   readonly curation = inject(CurationService);
   private notificationService = inject(NotificationService);
 
+  readonly showResults = signal(false);
   symbol = '';
   transcript = '';
   allele = '';

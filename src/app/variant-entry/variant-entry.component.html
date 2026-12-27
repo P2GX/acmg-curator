@@ -1,117 +1,10 @@
 <div class="toolbar">
     <button class="btn-outline-primary" [disabled]="busy()" (click)="openFile()">Open</button>
     <button class="btn-primary" [disabled]="busy()" (click)="saveFile()">Save</button>
+    <button class="btn-outline-primary" (click)="showResults.set(!showResults())">
+        {{ showResults() ? 'Back to curation' : 'Results table' }}
+    </button>
     <span class="path">{{ curation.path() || 'New file, not yet saved' }}</span>
-</div>
-
-<div class="card">
-    <form (ngSubmit)="lookupGene()">
-        <label>Gene symbol
-            <input name="symbol" list="known-genes" autocomplete="off" spellcheck="false"
-                [(ngModel)]="symbol" (ngModelChange)="onSymbolChange()" />
-        </label>
-        <datalist id="known-genes">
-            @for (known of knownGenes(); track known) {
-                <option [value]="known"></option>
-            }
-        </datalist>
-        <button type="submit" class="btn-secondary" [disabled]="busy() || !symbol.trim()">Look up</button>
-        @if (gene(); as g) {
-            <span class="gene">{{ g.hgncId }} · MANE Select: {{ g.maneSelect ?? 'none, enter a transcript' }}</span>
-        }
-    </form>
-
-    @if (gene(); as g) {
-        <div class="validity">
-            <strong>ClinGen gene-disease validity</strong>
-            @if (validity(); as v) {
-                <span class="gene">retrieved {{ v.retrieved }}</span>
-            }
-            <button type="button" class="select" [disabled]="busy()" (click)="refreshValidity(g.symbol)">
-                {{ validity() ? 'Refresh' : 'Show ClinGen list' }}
-            </button>
-            @if (assertions().length) {
-                <table>
-                    <thead>
-                        <tr><th>Disease</th><th>Inheritance</th><th>Classification</th><th>Date</th><th></th><th>In your file</th></tr>
-                    </thead>
-                    <tbody>
-                        @for (row of assertions(); track row.entry.diseaseId + row.entry.moi) {
-                            <tr>
-                                <td>{{ row.entry.diseaseLabel }} <span class="disease">{{ row.entry.diseaseId }}</span></td>
-                                <td>{{ row.entry.moi }}</td>
-                                <td><strong>{{ row.entry.classification }}</strong></td>
-                                <td>{{ row.entry.date }}</td>
-                                <td><button type="button" class="select" (click)="openReport(row.entry.report)">Report</button></td>
-                                <td>
-                                    @if (row.saved; as saved) {
-                                        ✓ Stored {{ saved.confirmed }}
-                                        <button type="button" class="remove" [disabled]="busy()"
-                                            (click)="removeValidity(g.symbol, row.entry)">Remove</button>
-                                        @if (saved.classification !== row.entry.classification || saved.date !== row.entry.date) {
-                                            <div>
-                                                You stored {{ saved.classification }} ({{ saved.date }}).
-                                                <button type="button" class="select" [disabled]="busy()"
-                                                    (click)="confirmValidity(g.symbol, row.entry)">Confirm the new one</button>
-                                            </div>
-                                        }
-                                    } @else {
-                                        <button type="button" class="select" [disabled]="busy()"
-                                            (click)="confirmValidity(g.symbol, row.entry)">Confirm and store</button>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            } @else if (validity()) {
-                <p class="gene">ClinGen has not curated {{ g.symbol }}. This says nothing against the gene.</p>
-            }
-        </div>
-    }
-
-    @if (gene()) {
-        <form (ngSubmit)="addVariant()">
-            <label>Transcript
-                <input name="transcript" spellcheck="false" [(ngModel)]="transcript" />
-            </label>
-            <label>Variant
-                <input name="allele" placeholder="c.123A>G" autocomplete="off" spellcheck="false" [(ngModel)]="allele" />
-            </label>
-            <button type="submit" class="btn-primary" [disabled]="busy() || !transcript.trim() || !allele.trim()">
-                Validate and add
-            </button>
-        </form>
-
-        <form (ngSubmit)="addRepeat()">
-            <label>Repeat expansion (uses the transcript above)
-                <input name="repeat" placeholder="c.*224CTG[1000]" autocomplete="off" spellcheck="false" [(ngModel)]="repeat" />
-            </label>
-            <button type="submit" class="btn-primary" [disabled]="busy() || !repeat.trim() || !transcript.trim()">
-                Check and add repeat
-            </button>
-        </form>
-
-        <form (ngSubmit)="addCnv()">
-            <div class="tiles" role="radiogroup" aria-label="Copy number variant type">
-                <span class="tiles__label">Copy number variant:</span>
-                <label class="tile"><input type="radio" name="cnvKind" value="DEL" [(ngModel)]="cnvKind" />Deletion</label>
-                <label class="tile"><input type="radio" name="cnvKind" value="DUP" [(ngModel)]="cnvKind" />Duplication</label>
-            </div>
-            <label>As published
-                <input name="cnvDescription" placeholder="PMP22 duplication" autocomplete="off" [(ngModel)]="cnvDescription" />
-            </label>
-            <label>Chromosome (optional) <input class="short" name="cnvChr" [(ngModel)]="cnvChr" /></label>
-            <label>Start, GRCh38 <input class="short" type="number" name="cnvStart" [(ngModel)]="cnvStart" /></label>
-            <label>End <input class="short" type="number" name="cnvEnd" [(ngModel)]="cnvEnd" /></label>
-            <button type="submit" class="btn-primary" [disabled]="busy() || !cnvDescription.trim()">
-                Add copy number variant
-            </button>
-        </form>
-    }
-    @if (busy()) {
-        <p class="gene">Working …</p>
-    }
 </div>
 
 @if (hidden()) {
@@ -121,119 +14,233 @@
     </p>
 }
 
-@if (variants().length) {
-    <table class="card">
-        <thead>
-            <tr><th></th><th>Gene</th><th>Transcript</th><th>c./n.</th><th>Protein</th><th>Genomic (hg38)</th><th>Verdict</th><th></th></tr>
-        </thead>
-        <tbody>
-            @for (entry of variants(); track entry.variant.variantKey) {
-                <tr [class.selected]="entry.variant.variantKey === curation.selectedKey()">
-                    <td><button type="button" class="select"
-                        (click)="curation.selectVariant(entry.variant.variantKey)">Curate</button></td>
-                    <td>{{ entry.variant.symbol }}</td>
-                    <td>{{ entry.variant.transcript }}</td>
-                    <td>{{ entry.variant.hgvs }}</td>
-                    <td>{{ entry.variant.pHgvs }}</td>
-                    <td>{{ entry.variant.gHgvs }}</td>
-                    <td>
-                        @for (item of entry.curations; track item.diseaseId) {
-                            <div>
-                                @if (item.verdict; as v) {
-                                    <strong>{{ v.classification }}</strong> ({{ v.points }})
-                                } @else {
-                                    Not evaluated
-                                }
-                                <span class="disease">{{ item.diseaseLabel }}</span>
-                            </div>
-                        } @empty {
-                            –
-                        }
-                    </td>
-                    <td><button type="button" class="remove" (click)="remove(entry.variant.variantKey)">Remove</button></td>
-                </tr>
+@if (showResults()) {
+    <app-results-table [variants]="variants()" [cnvs]="copyNumberVariants()" [repeats]="repeats()"></app-results-table>
+} @else {
+    <div class="card">
+        <form (ngSubmit)="lookupGene()">
+            <label>Gene symbol
+                <input name="symbol" list="known-genes" autocomplete="off" spellcheck="false"
+                    [(ngModel)]="symbol" (ngModelChange)="onSymbolChange()" />
+            </label>
+            <datalist id="known-genes">
+                @for (known of knownGenes(); track known) {
+                    <option [value]="known"></option>
+                }
+            </datalist>
+            <button type="submit" class="btn-secondary" [disabled]="busy() || !symbol.trim()">Look up</button>
+            @if (gene(); as g) {
+                <span class="gene">{{ g.hgncId }} · MANE Select: {{ g.maneSelect ?? 'none, enter a transcript' }}</span>
             }
-        </tbody>
-    </table>
-}
+        </form>
 
-@if (copyNumberVariants().length) {
-    <table class="card">
-        <thead>
-            <tr><th></th><th>Gene</th><th>Type</th><th>Copy number variant</th><th>Verdict</th><th></th></tr>
-        </thead>
-        <tbody>
-            @for (entry of copyNumberVariants(); track entry.variant.variantKey) {
-                <tr [class.selected]="entry.variant.variantKey === curation.selectedCnvKey()">
-                    <td><button type="button" class="select"
-                        (click)="curation.selectCnv(entry.variant.variantKey)">Curate</button></td>
-                    <td>{{ entry.variant.geneSymbol }}</td>
-                    <td>{{ entry.kind }}</td>
-                    <td>{{ entry.variant.label }}</td>
-                    <td>
-                        @for (item of entry.curations; track item.diseaseId) {
-                            <div>
-                                @if (item.verdict; as v) {
-                                    <strong>{{ v.classification }}</strong> ({{ v.points.toFixed(2) }})
-                                } @else {
-                                    Not evaluated
-                                }
-                                <span class="disease">{{ item.diseaseLabel }}</span>
-                            </div>
-                        } @empty {
-                            –
-                        }
-                    </td>
-                    <td><button type="button" class="remove" (click)="removeCnv(entry.variant.variantKey)">Remove</button></td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
+        @if (gene(); as g) {
+            <div class="validity">
+                <strong>ClinGen gene-disease validity</strong>
+                @if (validity(); as v) {
+                    <span class="gene">retrieved {{ v.retrieved }}</span>
+                }
+                <button type="button" class="select" [disabled]="busy()" (click)="refreshValidity(g.symbol)">
+                    {{ validity() ? 'Refresh' : 'Show ClinGen list' }}
+                </button>
+                @if (assertions().length) {
+                    <table>
+                        <thead>
+                            <tr><th>Disease</th><th>Inheritance</th><th>Classification</th><th>Date</th><th></th><th>In your file</th></tr>
+                        </thead>
+                        <tbody>
+                            @for (row of assertions(); track row.entry.diseaseId + row.entry.moi) {
+                                <tr>
+                                    <td>{{ row.entry.diseaseLabel }} <span class="disease">{{ row.entry.diseaseId }}</span></td>
+                                    <td>{{ row.entry.moi }}</td>
+                                    <td><strong>{{ row.entry.classification }}</strong></td>
+                                    <td>{{ row.entry.date }}</td>
+                                    <td><button type="button" class="select" (click)="openReport(row.entry.report)">Report</button></td>
+                                    <td>
+                                        @if (row.saved; as saved) {
+                                            ✓ Stored {{ saved.confirmed }}
+                                            <button type="button" class="remove" [disabled]="busy()"
+                                                (click)="removeValidity(g.symbol, row.entry)">Remove</button>
+                                            @if (saved.classification !== row.entry.classification || saved.date !== row.entry.date) {
+                                                <div>
+                                                    You stored {{ saved.classification }} ({{ saved.date }}).
+                                                    <button type="button" class="select" [disabled]="busy()"
+                                                        (click)="confirmValidity(g.symbol, row.entry)">Confirm the new one</button>
+                                                </div>
+                                            }
+                                        } @else {
+                                            <button type="button" class="select" [disabled]="busy()"
+                                                (click)="confirmValidity(g.symbol, row.entry)">Confirm and store</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                } @else if (validity()) {
+                    <p class="gene">ClinGen has not curated {{ g.symbol }}. This says nothing against the gene.</p>
+                }
+            </div>
+        }
 
-@if (repeats().length) {
-    <table class="card">
-        <thead>
-            <tr><th></th><th>Gene</th><th>Transcript</th><th>Repeat expansion</th><th>Verdict</th><th></th></tr>
-        </thead>
-        <tbody>
-            @for (entry of repeats(); track entry.key) {
-                <tr [class.selected]="entry.key === curation.selectedRepeatKey()">
-                    <td><button type="button" class="select" (click)="curation.selectRepeat(entry.key)">Curate</button></td>
-                    <td>{{ entry.gene }}</td>
-                    <td>{{ entry.transcript }}</td>
-                    <td>{{ entry.hgvs }}</td>
-                    <td>
-                        @for (item of entry.curations; track item.diseaseId) {
-                            <div>
-                                <strong>{{ item.verdict ?? 'No size ranges' }}</strong>
-                                <span class="disease">{{ item.diseaseLabel }}</span>
-                            </div>
-                        } @empty {
-                            –
-                        }
-                    </td>
-                    <td><button type="button" class="remove" (click)="removeRepeat(entry.key)">Remove</button></td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
+        @if (gene()) {
+            <form (ngSubmit)="addVariant()">
+                <label>Transcript
+                    <input name="transcript" spellcheck="false" [(ngModel)]="transcript" />
+                </label>
+                <label>Variant
+                    <input name="allele" placeholder="c.123A>G" autocomplete="off" spellcheck="false" [(ngModel)]="allele" />
+                </label>
+                <button type="submit" class="btn-primary" [disabled]="busy() || !transcript.trim() || !allele.trim()">
+                    Validate and add
+                </button>
+            </form>
 
-@if (selectedRepeat(); as entry) {
-    @for (key of [entry.key]; track key) {
-        <app-repeat-panel [entry]="entry"></app-repeat-panel>
+            <form (ngSubmit)="addRepeat()">
+                <label>Repeat expansion (uses the transcript above)
+                    <input name="repeat" placeholder="c.*224CTG[1000]" autocomplete="off" spellcheck="false" [(ngModel)]="repeat" />
+                </label>
+                <button type="submit" class="btn-primary" [disabled]="busy() || !repeat.trim() || !transcript.trim()">
+                    Check and add repeat
+                </button>
+            </form>
+
+            <form (ngSubmit)="addCnv()">
+                <div class="tiles" role="radiogroup" aria-label="Copy number variant type">
+                    <span class="tiles__label">Copy number variant:</span>
+                    <label class="tile"><input type="radio" name="cnvKind" value="DEL" [(ngModel)]="cnvKind" />Deletion</label>
+                    <label class="tile"><input type="radio" name="cnvKind" value="DUP" [(ngModel)]="cnvKind" />Duplication</label>
+                </div>
+                <label>As published
+                    <input name="cnvDescription" placeholder="PMP22 duplication" autocomplete="off" [(ngModel)]="cnvDescription" />
+                </label>
+                <label>Chromosome (optional) <input class="short" name="cnvChr" [(ngModel)]="cnvChr" /></label>
+                <label>Start, GRCh38 <input class="short" type="number" name="cnvStart" [(ngModel)]="cnvStart" /></label>
+                <label>End <input class="short" type="number" name="cnvEnd" [(ngModel)]="cnvEnd" /></label>
+                <button type="submit" class="btn-primary" [disabled]="busy() || !cnvDescription.trim()">
+                    Add copy number variant
+                </button>
+            </form>
+        }
+        @if (busy()) {
+            <p class="gene">Working …</p>
+        }
+    </div>
+
+    @if (variants().length) {
+        <table class="card">
+            <thead>
+                <tr><th></th><th>Gene</th><th>Transcript</th><th>c./n.</th><th>Protein</th><th>Genomic (hg38)</th><th>Verdict</th><th></th></tr>
+            </thead>
+            <tbody>
+                @for (entry of variants(); track entry.variant.variantKey) {
+                    <tr [class.selected]="entry.variant.variantKey === curation.selectedKey()">
+                        <td><button type="button" class="select"
+                            (click)="curation.selectVariant(entry.variant.variantKey)">Curate</button></td>
+                        <td>{{ entry.variant.symbol }}</td>
+                        <td>{{ entry.variant.transcript }}</td>
+                        <td>{{ entry.variant.hgvs }}</td>
+                        <td>{{ entry.variant.pHgvs }}</td>
+                        <td>{{ entry.variant.gHgvs }}</td>
+                        <td>
+                            @for (item of entry.curations; track item.diseaseId) {
+                                <div>
+                                    @if (item.verdict; as v) {
+                                        <strong>{{ v.classification }}</strong> ({{ v.points }})
+                                    } @else {
+                                        Not evaluated
+                                    }
+                                    <span class="disease">{{ item.diseaseLabel }}</span>
+                                </div>
+                            } @empty {
+                                –
+                            }
+                        </td>
+                        <td><button type="button" class="remove" (click)="remove(entry.variant.variantKey)">Remove</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     }
-}
 
-@if (selectedCnv(); as entry) {
-    @for (key of [entry.variant.variantKey]; track key) {
-        <app-cnv-panel [entry]="entry"></app-cnv-panel>
+    @if (copyNumberVariants().length) {
+        <table class="card">
+            <thead>
+                <tr><th></th><th>Gene</th><th>Type</th><th>Copy number variant</th><th>Verdict</th><th></th></tr>
+            </thead>
+            <tbody>
+                @for (entry of copyNumberVariants(); track entry.variant.variantKey) {
+                    <tr [class.selected]="entry.variant.variantKey === curation.selectedCnvKey()">
+                        <td><button type="button" class="select"
+                            (click)="curation.selectCnv(entry.variant.variantKey)">Curate</button></td>
+                        <td>{{ entry.variant.geneSymbol }}</td>
+                        <td>{{ entry.kind }}</td>
+                        <td>{{ entry.variant.label }}</td>
+                        <td>
+                            @for (item of entry.curations; track item.diseaseId) {
+                                <div>
+                                    @if (item.verdict; as v) {
+                                        <strong>{{ v.classification }}</strong> ({{ v.points.toFixed(2) }})
+                                    } @else {
+                                        Not evaluated
+                                    }
+                                    <span class="disease">{{ item.diseaseLabel }}</span>
+                                </div>
+                            } @empty {
+                                –
+                            }
+                        </td>
+                        <td><button type="button" class="remove" (click)="removeCnv(entry.variant.variantKey)">Remove</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     }
-}
 
-@if (selected(); as entry) {
-    @for (key of [entry.variant.variantKey]; track key) {
-        <app-curation-panel [entry]="entry"></app-curation-panel>
+    @if (repeats().length) {
+        <table class="card">
+            <thead>
+                <tr><th></th><th>Gene</th><th>Transcript</th><th>Repeat expansion</th><th>Verdict</th><th></th></tr>
+            </thead>
+            <tbody>
+                @for (entry of repeats(); track entry.key) {
+                    <tr [class.selected]="entry.key === curation.selectedRepeatKey()">
+                        <td><button type="button" class="select" (click)="curation.selectRepeat(entry.key)">Curate</button></td>
+                        <td>{{ entry.gene }}</td>
+                        <td>{{ entry.transcript }}</td>
+                        <td>{{ entry.hgvs }}</td>
+                        <td>
+                            @for (item of entry.curations; track item.diseaseId) {
+                                <div>
+                                    <strong>{{ item.verdict ?? 'No size ranges' }}</strong>
+                                    <span class="disease">{{ item.diseaseLabel }}</span>
+                                </div>
+                            } @empty {
+                                –
+                            }
+                        </td>
+                        <td><button type="button" class="remove" (click)="removeRepeat(entry.key)">Remove</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    @if (selectedRepeat(); as entry) {
+        @for (key of [entry.key]; track key) {
+            <app-repeat-panel [entry]="entry"></app-repeat-panel>
+        }
+    }
+
+    @if (selectedCnv(); as entry) {
+        @for (key of [entry.variant.variantKey]; track key) {
+            <app-cnv-panel [entry]="entry"></app-cnv-panel>
+        }
+    }
+
+    @if (selected(); as entry) {
+        @for (key of [entry.variant.variantKey]; track key) {
+            <app-curation-panel [entry]="entry"></app-curation-panel>
+        }
     }
 }
