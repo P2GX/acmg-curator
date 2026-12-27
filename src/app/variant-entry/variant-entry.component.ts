@@ -1,9 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { NotificationService } from 'ng-hpo-uikit';
 import { CurationPanelComponent } from '../curation-panel/curation-panel.component';
 import { CnvPanelComponent } from '../cnv-panel/cnv-panel.component';
-import { CnvKind, Gene } from '../models/curation';
+import { CnvKind, Gene, ValidityAssertion, ValidityEntry } from '../models/curation';
 import { RepeatPanelComponent } from '../repeat-panel/repeat-panel.component';
 import { CurationService } from '../services/curation-service';
 import { compareHgvs, matchingGenes } from './variant-order';
@@ -36,6 +37,19 @@ export class VariantEntryComponent {
   cnvStart: number | null = null;
   cnvEnd: number | null = null;
   readonly gene = signal<Gene | null>(null);
+  /** ClinGen's list for the gene that was looked up, if it was fetched */
+  readonly validity = computed(() => this.curation.validityLookups()[this.gene()?.symbol ?? '']);
+  private readonly stored = computed(() =>
+    this.curation.file().genes[this.gene()?.symbol ?? '']?.validityAssertions ?? []);
+  /** ClinGen's assertions with what the file holds for each, then stored ones no longer listed */
+  readonly assertions = computed(() => {
+    const stored = this.stored();
+    const listed = this.validity()?.entries ?? [];
+    const same = (a: ValidityEntry, b: ValidityEntry) => a.diseaseId === b.diseaseId && a.moi === b.moi;
+    const rows: { entry: ValidityEntry; saved?: ValidityAssertion }[] =
+      listed.map(entry => ({ entry, saved: stored.find(s => same(s, entry)) }));
+    return [...rows, ...stored.filter(s => !listed.some(e => same(e, s))).map(s => ({ entry: s, saved: s }))];
+  });
   readonly copyNumberVariants = computed(() =>
     this.shown(this.curation.file().copyNumberVariants ?? [], v => v.variant.geneSymbol)
       .sort((a, b) => a.variant.geneSymbol.localeCompare(b.variant.geneSymbol)
@@ -75,7 +89,30 @@ export class VariantEntryComponent {
       this.geneFilter.set(gene.symbol);
       this.transcript = gene.maneSelect ?? '';
       this.gene.set(gene);
+      if (!this.curation.file().genes[gene.symbol]?.validityAssertions?.length) {
+        await this.curation.fetchValidity(gene.symbol);
+      }
     });
+  }
+
+  refreshValidity(symbol: string): Promise<void> {
+    return this.run(() => this.curation.fetchValidity(symbol));
+  }
+
+  confirmValidity(symbol: string, entry: ValidityEntry): Promise<void> {
+    const retrieved = this.validity()?.retrieved;
+    if (!retrieved) return Promise.resolve();
+    return this.run(() => this.curation.confirmValidity(symbol, entry, retrieved));
+  }
+
+  removeValidity(symbol: string, entry: ValidityEntry): Promise<void> {
+    return this.run(() => this.curation.removeValidity(symbol, entry));
+  }
+
+  openReport(url: string): void {
+    if (url.startsWith('https://search.clinicalgenome.org/')) {
+      openUrl(url);
+    }
   }
 
   addVariant(): Promise<void> {

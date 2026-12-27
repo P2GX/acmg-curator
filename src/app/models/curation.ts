@@ -3,6 +3,29 @@ export interface Gene {
   symbol: string;
   hgncId: string;
   maneSelect?: string;
+  validityAssertions?: ValidityAssertion[];
+}
+
+/** Matches src-tauri/src/validity.rs */
+export interface ValidityEntry {
+  diseaseId: string;
+  diseaseLabel: string;
+  moi: string;
+  classification: string;
+  report: string;
+  date: string;
+}
+
+/** An assertion the curator confirmed and stored */
+export interface ValidityAssertion extends ValidityEntry {
+  retrieved: string;
+  curatorOrcid?: string;
+  confirmed: string;
+}
+
+export interface GeneValidity {
+  retrieved: string;
+  entries: ValidityEntry[];
 }
 
 /** HgvsVariant from ga4ghphetools */

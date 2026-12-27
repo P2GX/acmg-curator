@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, RepeatRanges, RepeatVariant, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
+import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, GeneValidity, ValidityAssertion, ValidityEntry, RepeatRanges, RepeatVariant, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -263,6 +263,32 @@ export class CurationService {
       throw new Error(`Gene ${input} was not found`);
     }
     return gene;
+  }
+
+  /** ClinGen's lists as looked up in this session; only confirmed assertions go into the file */
+  readonly validityLookups = signal<Record<string, GeneValidity>>({});
+
+  async fetchValidity(symbol: string): Promise<void> {
+    const date = new Date().toLocaleDateString('sv-SE');
+    const found = await invoke<GeneValidity>('fetch_validity', { symbol, date });
+    this.validityLookups.update(all => ({ ...all, [symbol]: found }));
+  }
+
+  async confirmValidity(symbol: string, entry: ValidityEntry, retrieved: string): Promise<void> {
+    const assertion: ValidityAssertion = {
+      ...entry,
+      retrieved,
+      curatorOrcid: localStorage.getItem('acmg-curator.orcid') ?? '',
+      confirmed: new Date().toLocaleDateString('sv-SE')
+    };
+    this.file.set(await invoke<CurationFile>('confirm_validity', { symbol, assertion }));
+    this.unsavedChanges.markDirty();
+  }
+
+  async removeValidity(symbol: string, entry: ValidityEntry): Promise<void> {
+    this.file.set(await invoke<CurationFile>('remove_validity',
+      { symbol, diseaseId: entry.diseaseId, moi: entry.moi }));
+    this.unsavedChanges.markDirty();
   }
 
   async addVariant(symbol: string, transcript: string, allele: string): Promise<void> {

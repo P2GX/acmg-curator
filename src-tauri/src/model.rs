@@ -9,6 +9,7 @@ use crate::cnv::CopyNumberVariant;
 use crate::evidence::Evidence;
 use crate::rarity::FrequencyRule;
 use crate::repeat::{RepeatRanges, RepeatVariant};
+use crate::validity::ValidityAssertion;
 use crate::scoring::Verdict;
 use crate::specification::Specification;
 
@@ -61,6 +62,9 @@ pub struct Gene {
     /// Absent for genes without a MANE Select transcript
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mane_select: Option<String>,
+    /// ClinGen gene-disease validity assertions that the curator confirmed
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub validity_assertions: Vec<ValidityAssertion>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

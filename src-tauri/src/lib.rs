@@ -10,6 +10,7 @@ mod repeat;
 mod scoring;
 mod specification;
 mod suggestions;
+mod validity;
 mod storage;
 
 use std::collections::BTreeMap;
@@ -20,6 +21,7 @@ use dosage::DosageLookup;
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
 use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
 use rarity::FrequencyRule;
+use validity::{GeneValidity, ValidityAssertion};
 use repeat::{RepeatRanges, RepeatVariant};
 use scoring::{Assessment, Verdict};
 use specification::{PanelSummary, Thresholds};
@@ -76,6 +78,50 @@ async fn lookup_gene(symbol: String, state: State<'_, AppState>) -> Result<Curat
         state.file()?.genes.insert(gene.symbol.clone(), gene);
     }
     Ok(state.file()?.clone())
+}
+
+/// Look up what ClinGen says about a gene; nothing is stored.
+#[tauri::command]
+async fn fetch_validity(symbol: String, date: String, state: State<'_, AppState>) -> Result<GeneValidity, String> {
+    let hgnc_id = state
+        .file()?
+        .genes
+        .get(&symbol)
+        .ok_or_else(|| format!("Look up the gene {symbol} first"))?
+        .hgnc_id
+        .clone();
+    validity::fetch(&hgnc_id, date).await
+}
+
+/// Keep an assertion that the curator confirmed with its gene.
+#[tauri::command]
+fn confirm_validity(
+    symbol: String,
+    assertion: ValidityAssertion,
+    state: State<'_, AppState>,
+) -> Result<CurationFile, String> {
+    let mut file = state.file()?;
+    let gene = file
+        .genes
+        .get_mut(&symbol)
+        .ok_or_else(|| format!("Look up the gene {symbol} first"))?;
+    validity::store(&mut gene.validity_assertions, assertion);
+    Ok(file.clone())
+}
+
+#[tauri::command]
+fn remove_validity(
+    symbol: String,
+    disease_id: String,
+    moi: String,
+    state: State<'_, AppState>,
+) -> Result<CurationFile, String> {
+    let mut file = state.file()?;
+    if let Some(gene) = file.genes.get_mut(&symbol) {
+        gene.validity_assertions
+            .retain(|a| a.entry.disease_id != disease_id || a.entry.moi != moi);
+    }
+    Ok(file.clone())
 }
 
 #[tauri::command]
@@ -419,6 +465,9 @@ pub fn run() {
             update_cnv,
             remove_cnv,
             fetch_dosage,
+            fetch_validity,
+            confirm_validity,
+            remove_validity,
             add_repeat,
             update_repeat,
             remove_repeat,

@@ -21,6 +21,55 @@
         }
     </form>
 
+    @if (gene(); as g) {
+        <div class="validity">
+            <strong>ClinGen gene-disease validity</strong>
+            @if (validity(); as v) {
+                <span class="gene">retrieved {{ v.retrieved }}</span>
+            }
+            <button type="button" class="select" [disabled]="busy()" (click)="refreshValidity(g.symbol)">
+                {{ validity() ? 'Refresh' : 'Show ClinGen list' }}
+            </button>
+            @if (assertions().length) {
+                <table>
+                    <thead>
+                        <tr><th>Disease</th><th>Inheritance</th><th>Classification</th><th>Date</th><th></th><th>In your file</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (row of assertions(); track row.entry.diseaseId + row.entry.moi) {
+                            <tr>
+                                <td>{{ row.entry.diseaseLabel }} <span class="disease">{{ row.entry.diseaseId }}</span></td>
+                                <td>{{ row.entry.moi }}</td>
+                                <td><strong>{{ row.entry.classification }}</strong></td>
+                                <td>{{ row.entry.date }}</td>
+                                <td><button type="button" class="select" (click)="openReport(row.entry.report)">Report</button></td>
+                                <td>
+                                    @if (row.saved; as saved) {
+                                        ✓ Stored {{ saved.confirmed }}
+                                        <button type="button" class="remove" [disabled]="busy()"
+                                            (click)="removeValidity(g.symbol, row.entry)">Remove</button>
+                                        @if (saved.classification !== row.entry.classification || saved.date !== row.entry.date) {
+                                            <div>
+                                                You stored {{ saved.classification }} ({{ saved.date }}).
+                                                <button type="button" class="select" [disabled]="busy()"
+                                                    (click)="confirmValidity(g.symbol, row.entry)">Confirm the new one</button>
+                                            </div>
+                                        }
+                                    } @else {
+                                        <button type="button" class="select" [disabled]="busy()"
+                                            (click)="confirmValidity(g.symbol, row.entry)">Confirm and store</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            } @else if (validity()) {
+                <p class="gene">ClinGen has not curated {{ g.symbol }}. This says nothing against the gene.</p>
+            }
+        </div>
+    }
+
     @if (gene()) {
         <form (ngSubmit)="addVariant()">
             <label>Transcript

@@ -45,6 +45,7 @@ fn parse_gene(symbol: &str, json: &str) -> Result<Gene, String> {
         symbol: approved.to_string(),
         hgnc_id: hgnc_id.to_string(),
         mane_select,
+        validity_assertions: Vec::new(),
     })
 }
 
