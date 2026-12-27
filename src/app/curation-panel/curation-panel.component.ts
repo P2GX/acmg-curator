@@ -8,6 +8,7 @@ import { EvidenceComponent } from '../evidence/evidence.component';
 import { SpecificationComponent } from '../specification/specification.component';
 import { RarityComponent } from '../rarity/rarity.component';
 import { CurationService } from '../services/curation-service';
+import { parsePmids } from '../pmids/pmids';
 import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
 import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
 import { CriterionInfo, GROUPS } from './criteria';
@@ -257,8 +258,8 @@ export class CurationPanelComponent {
   }
 
   setPmids(code: string, text: string): void {
-    const pmids = text.split(/[\s,;]+/).filter(Boolean).map(p => p.replace(/^PMID:/i, ''));
-    if (pmids.some(p => !/^\d+$/.test(p))) {
+    const pmids = parsePmids(text);
+    if (!pmids) {
       this.showError('PMIDs must be numbers, separated by commas. Not stored.');
       return;
     }
