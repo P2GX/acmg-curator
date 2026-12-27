@@ -28,15 +28,9 @@
             (paste)="onOmimPaste($event)" />
     </label>
     <label>Disease ID
-        <input name="newDiseaseId" list="known-diseases" placeholder="OMIM:163950" autocomplete="off"
-            [(ngModel)]="newDiseaseId" (ngModelChange)="onNewDiseaseId()" />
+        <input name="newDiseaseId" list="known-disease-ids" placeholder="OMIM:163950" autocomplete="off" [(ngModel)]="newDiseaseId" (ngModelChange)="onDiseaseTyped('id')" />
     </label>
-    <datalist id="known-diseases">
-        @for (known of knownDiseases(); track known[0]) {
-            <option [value]="known[0]">{{ known[1] }}</option>
-        }
-    </datalist>
-    <label class="wide">Disease name <input name="newDiseaseLabel" [(ngModel)]="newDiseaseLabel" /></label>
+    <label class="wide">Disease name <input name="newDiseaseLabel" list="known-disease-names" autocomplete="off" [(ngModel)]="newDiseaseLabel" (ngModelChange)="onDiseaseTyped('label')" /></label>
     <button type="submit" class="btn-secondary">Add disease</button>
 </form>
 
@@ -166,3 +160,5 @@
 } @else {
     <p class="hint">Add a disease to start the ACMG criteria.</p>
 }
+
+<app-disease-suggestions></app-disease-suggestions>

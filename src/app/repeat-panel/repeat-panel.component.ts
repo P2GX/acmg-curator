@@ -4,12 +4,14 @@ import { invoke } from '@tauri-apps/api/core';
 import { NotificationService } from 'ng-hpo-uikit';
 import { RepeatCuration, RepeatVariant } from '../models/curation';
 import { CurationService } from '../services/curation-service';
+import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
+import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
 
 /** Curation of a repeat expansion: the verdict follows from its size. */
 @Component({
   selector: 'app-repeat-panel',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, DiseaseSuggestionsComponent],
   templateUrl: './repeat-panel.component.html',
   styleUrl: './repeat-panel.component.scss'
 })
@@ -23,6 +25,7 @@ export class RepeatPanelComponent {
   readonly editing = signal(false);
   newDiseaseId = '';
   newDiseaseLabel = '';
+  private completion = new DiseaseCompletion();
   form = this.emptyForm();
 
   readonly curation = computed(() => {
@@ -66,6 +69,15 @@ export class RepeatPanelComponent {
       this.editing.set(false);
     } catch (error: unknown) {
       this.showError(error);
+    }
+  }
+
+  onDiseaseTyped(from: keyof KnownDisease): void {
+    const known = this.service.knownDiseases();
+    if (from === 'id') {
+      this.newDiseaseLabel = this.completion.other(known, from, this.newDiseaseId, this.newDiseaseLabel);
+    } else {
+      this.newDiseaseId = this.completion.other(known, from, this.newDiseaseLabel, this.newDiseaseId);
     }
   }
 

@@ -7,6 +7,8 @@ import {
   CnvCriterion, CnvCuration, CnvEvidence, CopyNumberVariant, DosageEntry
 } from '../models/curation';
 import { CurationService } from '../services/curation-service';
+import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
+import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
 
 const SECTIONS = [
   'Genomic content', 'Dosage sensitive genes and regions', 'Number of genes',
@@ -27,7 +29,7 @@ const STANDARD = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7313390/';
 @Component({
   selector: 'app-cnv-panel',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, DiseaseSuggestionsComponent],
   templateUrl: './cnv-panel.component.html',
   styleUrl: './cnv-panel.component.scss'
 })
@@ -47,6 +49,7 @@ export class CnvPanelComponent {
   reason = '';
   newDiseaseId = '';
   newDiseaseLabel = '';
+  private completion = new DiseaseCompletion();
 
   readonly isGain = computed(() => this.entry().kind === 'DUP');
   readonly sensitivity = computed(() => this.isGain() ? 'triplosensitivity' : 'haploinsufficiency');
@@ -130,6 +133,15 @@ export class CnvPanelComponent {
 
   removeAssumption(): void {
     this.store({ ...this.entry(), assumedRegion: undefined });
+  }
+
+  onDiseaseTyped(from: keyof KnownDisease): void {
+    const known = this.service.knownDiseases();
+    if (from === 'id') {
+      this.newDiseaseLabel = this.completion.other(known, from, this.newDiseaseId, this.newDiseaseLabel);
+    } else {
+      this.newDiseaseId = this.completion.other(known, from, this.newDiseaseLabel, this.newDiseaseId);
+    }
   }
 
   async addDisease(): Promise<void> {

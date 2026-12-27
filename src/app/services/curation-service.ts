@@ -1,7 +1,8 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal, computed } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, GeneValidity, ValidityAssertion, ValidityEntry, RepeatRanges, RepeatVariant, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
+import { knownDiseases } from '../disease-suggestions/disease-completion';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
 const FILTERS = [{ name: 'Curation file', extensions: ['json'] }];
@@ -17,6 +18,15 @@ export class CurationService {
   readonly selectedKey = signal('');
   /** variantKey of the copy number variant being curated */
   readonly selectedCnvKey = signal('');
+  /** Diseases curated anywhere in the file, offered when adding one */
+  readonly knownDiseases = computed(() => {
+    const file = this.file();
+    return knownDiseases([
+      ...file.variants.flatMap(v => v.curations),
+      ...(file.copyNumberVariants ?? []).flatMap(v => v.curations),
+      ...(file.repeatVariants ?? []).flatMap(v => v.curations)
+    ]);
+  });
   readonly selectedRepeatKey = signal('');
 
   async open(): Promise<void> {

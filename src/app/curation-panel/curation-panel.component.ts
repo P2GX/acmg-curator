@@ -8,6 +8,8 @@ import { EvidenceComponent } from '../evidence/evidence.component';
 import { SpecificationComponent } from '../specification/specification.component';
 import { RarityComponent } from '../rarity/rarity.component';
 import { CurationService } from '../services/curation-service';
+import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
+import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
 import { CriterionInfo, GROUPS } from './criteria';
 import { GUIDANCE_DATE, HELP } from './help';
 import { clinvarResidueUrl, residue } from './residue';
@@ -31,7 +33,7 @@ interface StatusOption {
 @Component({
   selector: 'app-curation-panel',
   standalone: true,
-  imports: [FormsModule, EvidenceComponent, RarityComponent, SpecificationComponent],
+  imports: [FormsModule, EvidenceComponent, RarityComponent, SpecificationComponent, DiseaseSuggestionsComponent],
   templateUrl: './curation-panel.component.html',
   styleUrl: './curation-panel.component.scss'
 })
@@ -50,6 +52,7 @@ export class CurationPanelComponent {
   readonly suggestions = signal<SuggestionSet | null>(null);
   newDiseaseId = '';
   newDiseaseLabel = '';
+  private completion = new DiseaseCompletion();
 
   /** e.g. Gln510; undefined if the variant does not change the protein */
   readonly residue = computed(() => residue(this.entry().variant.pHgvs));
@@ -66,12 +69,6 @@ export class CurationPanelComponent {
   readonly curation = computed(() => {
     const list = this.entry().curations;
     return list.find(c => c.diseaseId === this.diseaseId()) ?? list[0];
-  });
-
-  /** Diseases used anywhere in the file, offered when adding one. */
-  readonly knownDiseases = computed(() => {
-    const all = this.service.file().variants.flatMap(v => v.curations);
-    return [...new Map(all.map(c => [c.diseaseId, c.diseaseLabel]))];
   });
 
   /** The thresholds the curator entered for this gene and disease. */
@@ -125,11 +122,6 @@ export class CurationPanelComponent {
     });
   }
 
-  onNewDiseaseId(): void {
-    const known = this.knownDiseases().find(([id]) => id === this.newDiseaseId.trim());
-    if (known) this.newDiseaseLabel = known[1];
-  }
-
   /** Fill the disease fields from text copied from OMIM. */
   async onOmimPaste(event: ClipboardEvent): Promise<void> {
     // read the clipboard here, because a text field would drop line breaks
@@ -142,6 +134,15 @@ export class CurationPanelComponent {
       this.changeDetector.markForCheck();
     } catch (error: unknown) {
       this.showError(error);
+    }
+  }
+
+  onDiseaseTyped(from: keyof KnownDisease): void {
+    const known = this.service.knownDiseases();
+    if (from === 'id') {
+      this.newDiseaseLabel = this.completion.other(known, from, this.newDiseaseId, this.newDiseaseLabel);
+    } else {
+      this.newDiseaseId = this.completion.other(known, from, this.newDiseaseLabel, this.newDiseaseId);
     }
   }
 

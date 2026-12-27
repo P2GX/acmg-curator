@@ -21,8 +21,8 @@
         <input name="omimPaste" placeholder="📋 Paste a phenotype row here" autocomplete="off"
             (paste)="onOmimPaste($event)" />
     </label>
-    <label>Disease ID <input name="newDiseaseId" placeholder="OMIM:160900" [(ngModel)]="newDiseaseId" /></label>
-    <label class="wide">Disease name <input name="newDiseaseLabel" [(ngModel)]="newDiseaseLabel" /></label>
+    <label>Disease ID <input name="newDiseaseId" list="known-disease-ids" autocomplete="off" placeholder="OMIM:160900" [(ngModel)]="newDiseaseId" (ngModelChange)="onDiseaseTyped('id')" /></label>
+    <label class="wide">Disease name <input name="newDiseaseLabel" list="known-disease-names" autocomplete="off" [(ngModel)]="newDiseaseLabel" (ngModelChange)="onDiseaseTyped('label')" /></label>
     <button type="submit" class="btn-secondary">Add disease</button>
 </form>
 
@@ -71,3 +71,5 @@
 } @else {
     <p class="muted">Add a disease to classify the repeat size.</p>
 }
+
+<app-disease-suggestions></app-disease-suggestions>
