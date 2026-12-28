@@ -118,6 +118,7 @@ export interface CopyNumberVariant {
   coordinates?: Coordinates;
   assumedRegion?: AssumedRegion;
   dosage?: DosageLookup;
+  clinvarId?: string;
   curations: CnvCuration[];
 }
 
@@ -163,6 +164,7 @@ export interface RepeatVariant {
   referenceUnits?: number;
   countMin: number;
   countMax: number;
+  clinvarId?: string;
   curations: RepeatCuration[];
 }
 

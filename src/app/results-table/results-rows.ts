@@ -19,6 +19,8 @@ export interface ResultRow {
   criteria: string;
   assessment: string;
   points: string;
+  /** ClinVar variation ID; empty if ClinVar has no record or was not asked */
+  clinvarId: string;
   clinvar: string;
   disease: string;
   validity: string;
@@ -84,6 +86,10 @@ function clinvarText(entry: CuratedVariant): string {
   return records.map(r => `${r.classification || 'no classification'} (${r.reviewStatus})`).join('; ');
 }
 
+function clinvarIds(entry: CuratedVariant): string {
+  return (entry.evidence?.clinvar ?? []).map(r => r.id).join(';');
+}
+
 interface AnyCuration {
   diseaseId: string;
   diseaseLabel: string;
@@ -137,7 +143,7 @@ export function resultRows(
     const v = entry.variant;
     return expand({
       gene: v.symbol, hgncId: v.hgncId, transcript: v.transcript, variant: v.hgvs,
-      protein: v.pHgvs ?? '', genomic: v.gHgvs, type: 'sequence', clinvar: clinvarText(entry)
+      protein: v.pHgvs ?? '', genomic: v.gHgvs, type: 'sequence', clinvarId: clinvarIds(entry), clinvar: clinvarText(entry)
     }, entry.curations, genes[v.symbol], c => ({
       criteria: metCriteria(c.criteria),
       assessment: c.verdict ? SHORT[c.verdict.classification] ?? c.verdict.classification : 'not evaluated',
@@ -151,7 +157,7 @@ export function resultRows(
     return expand({
       gene: v.geneSymbol, hgncId: v.hgncId, transcript: v.transcript, variant: v.label,
       protein: '', genomic: at ? `${at.chr}:${at.start}-${at.end}` : '',
-      type: entry.kind === 'DEL' ? 'deletion (CNV)' : 'duplication (CNV)', clinvar: 'n/a'
+      type: entry.kind === 'DEL' ? 'deletion (CNV)' : 'duplication (CNV)', clinvarId: entry.clinvarId ?? '', clinvar: 'n/a'
     }, entry.curations, genes[v.geneSymbol], c => ({
       criteria: Object.keys(c.evidence).sort(byCode)
         .map(code => `${code} (${c.evidence[code].points >= 0 ? '+' : ''}${c.evidence[code].points.toFixed(2)})`)
@@ -163,7 +169,7 @@ export function resultRows(
   });
   const expansions = repeats.flatMap(entry => expand({
     gene: entry.gene, hgncId: entry.hgncId, transcript: entry.transcript, variant: entry.hgvs,
-    protein: '', genomic: '', type: 'repeat expansion', clinvar: 'n/a'
+    protein: '', genomic: '', type: 'repeat expansion', clinvarId: entry.clinvarId ?? '', clinvar: 'n/a'
   }, entry.curations, genes[entry.gene], c => ({
     criteria: '',
     assessment: c.verdict ? SHORT[c.verdict] ?? c.verdict : 'not evaluated',
@@ -174,7 +180,7 @@ export function resultRows(
   const logged: ResultRow[] = rejected.map(entry => ({
     status: 'rejected', reason: entry.reason, gene: entry.gene, hgncId: genes[entry.gene]?.hgncId ?? '',
     transcript: '', variant: entry.description, protein: '', genomic: '', type: 'not curated',
-    criteria: '', assessment: '', points: '', clinvar: '', disease: '', validity: '',
+    criteria: '', assessment: '', points: '', clinvarId: '', clinvar: '', disease: '', validity: '',
     pmids: (entry.pmids ?? []).join(';'), comment: '', curator: entry.curatorOrcid ?? '', date: entry.date ?? ''
   }));
   return [...small, ...copyNumber, ...expansions, ...logged].sort((a, b) => a.gene.localeCompare(b.gene));
@@ -193,6 +199,7 @@ export const COLUMNS: { key: keyof ResultRow; title: string }[] = [
   { key: 'criteria', title: 'ACMG criteria' },
   { key: 'assessment', title: 'Assessment' },
   { key: 'points', title: 'Points' },
+  { key: 'clinvarId', title: 'ClinVar variation ID' },
   { key: 'clinvar', title: 'ClinVar' },
   { key: 'disease', title: 'Disease' },
   { key: 'validity', title: 'Gene-disease validity' },

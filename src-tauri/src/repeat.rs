@@ -87,6 +87,9 @@ pub struct RepeatVariant {
     pub reference_units: Option<u32>,
     pub count_min: u32,
     pub count_max: u32,
+    /// Entered by the curator; empty if unknown
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub clinvar_id: String,
     /// One per disease
     #[serde(default)]
     pub curations: Vec<RepeatCuration>,
@@ -290,6 +293,7 @@ pub async fn build(
         reference_units,
         count_min: parsed.count_min,
         count_max: parsed.count_max,
+        clinvar_id: String::new(),
         curations: Vec::new(),
     })
 }

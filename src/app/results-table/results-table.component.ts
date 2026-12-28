@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { NotificationService } from 'ng-hpo-uikit';
 import { CopyNumberVariant, CuratedVariant, RejectedEntry, RepeatVariant } from '../models/curation';
 import { CurationService } from '../services/curation-service';
@@ -26,6 +27,15 @@ export class ResultsTableComponent {
     { title: 'Results', rows: this.rows().filter(r => !isSetAside(r)) },
     { title: 'Not P/LP and rejected', rows: this.rows().filter(isSetAside) }
   ].filter(s => s.rows.length));
+
+  ids(joined: string): string[] {
+    return joined ? joined.split(';') : [];
+  }
+
+  openClinvar(id: string): void {
+    openUrl(`https://www.ncbi.nlm.nih.gov/clinvar/variation/${id}/`)
+      .catch(error => this.notificationService.showError(String(error)));
+  }
 
   /** The log keeps file order, which the filtered and sorted list does not */
   remove(entry: RejectedEntry): Promise<void> {

@@ -9,6 +9,8 @@
     <button type="button" class="link" (click)="openStandard()">(Riggs et al. 2020)</button>
 </p>
 
+<app-clinvar-id [value]="entry().clinvarId ?? ''" (changed)="setClinvarId($event)"></app-clinvar-id>
+
 <div class="box">
     <strong>ClinGen dosage sensitivity</strong>
     @if (entry().dosage; as d) {

@@ -268,6 +268,7 @@ fn add_cnv(
         coordinates,
         assumed_region: None,
         dosage: None,
+        clinvar_id: String::new(),
         curations: Vec::new(),
     });
     Ok(file.clone())

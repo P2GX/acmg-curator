@@ -9,6 +9,7 @@ import {
 import { CurationService } from '../services/curation-service';
 import { CurationStatusComponent } from '../curation-status/curation-status.component';
 import { parsePmids } from '../pmids/pmids';
+import { ClinvarIdComponent } from '../clinvar-id/clinvar-id.component';
 import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
 import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
 
@@ -31,7 +32,7 @@ const STANDARD = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7313390/';
 @Component({
   selector: 'app-cnv-panel',
   standalone: true,
-  imports: [FormsModule, DiseaseSuggestionsComponent, CurationStatusComponent],
+  imports: [FormsModule, DiseaseSuggestionsComponent, CurationStatusComponent, ClinvarIdComponent],
   templateUrl: './cnv-panel.component.html',
   styleUrl: './cnv-panel.component.scss'
 })
@@ -271,6 +272,10 @@ export class CnvPanelComponent {
 
   private today(): string {
     return new Date().toLocaleDateString('sv-SE');
+  }
+
+  setClinvarId(clinvarId: string): void {
+    this.store({ ...this.entry(), clinvarId: clinvarId || undefined });
   }
 
   private showError(error: unknown): void {

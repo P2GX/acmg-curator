@@ -8,6 +8,8 @@
     Entered as {{ entry().published }}.
 </p>
 
+<app-clinvar-id [value]="entry().clinvarId ?? ''" (changed)="setClinvarId($event)"></app-clinvar-id>
+
 <div class="diseases">
     @for (item of entry().curations; track item.diseaseId) {
         <button type="button" [class.active]="item === curation()" (click)="select(item.diseaseId)">

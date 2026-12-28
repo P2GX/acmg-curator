@@ -6,6 +6,7 @@ import { RepeatCuration, RepeatVariant } from '../models/curation';
 import { CurationService } from '../services/curation-service';
 import { CurationStatusComponent } from '../curation-status/curation-status.component';
 import { parsePmids } from '../pmids/pmids';
+import { ClinvarIdComponent } from '../clinvar-id/clinvar-id.component';
 import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
 import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
 
@@ -13,7 +14,7 @@ import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-sugg
 @Component({
   selector: 'app-repeat-panel',
   standalone: true,
-  imports: [FormsModule, DiseaseSuggestionsComponent, CurationStatusComponent],
+  imports: [FormsModule, DiseaseSuggestionsComponent, CurationStatusComponent, ClinvarIdComponent],
   templateUrl: './repeat-panel.component.html',
   styleUrl: './repeat-panel.component.scss'
 })
@@ -165,6 +166,10 @@ export class RepeatPanelComponent {
     } catch (error: unknown) {
       this.showError(error);
     }
+  }
+
+  setClinvarId(clinvarId: string): void {
+    this.store({ ...this.entry(), clinvarId: clinvarId || undefined });
   }
 
   private showError(error: unknown): void {

@@ -49,6 +49,16 @@ td.assessment {
   font-weight: 600;
 }
 
+.link {
+  display: block;
+  border: none;
+  background: none;
+  padding: 0;
+  color: #2563eb;
+  font: inherit;
+  cursor: pointer;
+}
+
 .actions {
   margin: 0 0 0.5rem;
 }

@@ -17,7 +17,15 @@
                     @for (row of section.rows; track $index) {
                         <tr>
                             @for (column of columns; track column.key) {
-                                <td [class]="column.key">{{ row[column.key] }}</td>
+                                <td [class]="column.key">
+                                    @if (column.key === 'clinvarId') {
+                                        @for (id of ids(row.clinvarId); track id) {
+                                            <button type="button" class="link" (click)="openClinvar(id)">{{ id }}</button>
+                                        }
+                                    } @else {
+                                        {{ row[column.key] }}
+                                    }
+                                </td>
                             }
                         </tr>
                     }

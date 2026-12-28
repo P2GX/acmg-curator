@@ -54,6 +54,9 @@ pub struct CopyNumberVariant {
     /// What the ClinGen dosage lists said when last looked up
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dosage: Option<DosageLookup>,
+    /// Entered by the curator; empty if unknown
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub clinvar_id: String,
     /// One per disease
     #[serde(default)]
     pub curations: Vec<CnvCuration>,
