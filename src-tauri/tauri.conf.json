@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "acmg-curator",
-  "version": "0.2.3",
+  "version": "../package.json",
   "identifier": "org.p2gx.acmg-curator",
   "build": {
     "beforeDevCommand": "npx nx serve acmg-curator --configuration=development  --no-cloud",
@@ -27,7 +27,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["deb", "rpm", "nsis", "dmg", "app"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

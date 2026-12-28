@@ -24,7 +24,14 @@ a comment and PMIDs, and the curator's ORCID and the date are recorded.
 
 ## Installation
 
-You need [Node.js](https://nodejs.org), Rust and the
+Download the installer for your system from the
+[latest release](https://github.com/P2GX/acmg-curator/releases/latest):
+`.dmg` for macOS (Apple silicon), `.exe` for Windows, `.deb` or `.rpm` for Linux.
+
+The macOS app is signed and notarized. The Windows installer is not signed: in the
+SmartScreen window, choose **More info** → **Run anyway**.
+
+To run from source instead, you need [Node.js](https://nodejs.org), Rust and the
 [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
 ```bash
@@ -32,12 +39,6 @@ git clone https://github.com/P2GX/acmg-curator.git
 cd acmg-curator
 npm install
 npm run tauri dev
-```
-
-To build an installable application:
-
-```bash
-npm run tauri build
 ```
 
 ## Curating a variant
@@ -154,6 +155,19 @@ npm run build                                       # build the user interface
 cargo test --manifest-path src-tauri/Cargo.toml     # unit tests
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored   # tests that use the online services
 ```
+
+## Releasing
+
+With everything committed:
+
+```bash
+npm version patch
+git push --follow-tags
+```
+
+This raises the version number and pushes a tag. GitHub Actions then builds the
+installers and publishes the release once all of them have been built. If a build
+fails, the release stays a draft.
 
 ## Problems and suggestions
 
