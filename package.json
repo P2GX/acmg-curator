@@ -1,6 +1,6 @@
 {
   "name": "acmg-curator",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "scripts": {
     "ng": "ng",
     "start": "nx serve acmg-curator --port 1420",
