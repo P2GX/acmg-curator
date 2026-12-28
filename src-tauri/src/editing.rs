@@ -58,6 +58,10 @@ mod tests {
         };
         upsert(&mut file, &key, curation.clone()).unwrap();
         curation.comment = "checked".into();
+        curation.finished = true;
+        curation.rejection = "weak patient data".into();
+        let json = serde_json::to_value(&curation).unwrap();
+        assert_eq!((json["finished"].as_bool(), json["rejection"].as_str()), (Some(true), Some("weak patient data")));
         upsert(&mut file, &key, curation).unwrap();
         assert_eq!(file.variants[0].curations.len(), 1);
         assert_eq!(file.variants[0].curations[0].comment, "checked");

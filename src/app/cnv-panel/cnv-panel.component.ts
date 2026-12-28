@@ -7,6 +7,7 @@ import {
   CnvCriterion, CnvCuration, CnvEvidence, CopyNumberVariant, DosageEntry
 } from '../models/curation';
 import { CurationService } from '../services/curation-service';
+import { CurationStatusComponent } from '../curation-status/curation-status.component';
 import { parsePmids } from '../pmids/pmids';
 import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
 import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
@@ -30,7 +31,7 @@ const STANDARD = 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7313390/';
 @Component({
   selector: 'app-cnv-panel',
   standalone: true,
-  imports: [FormsModule, DiseaseSuggestionsComponent],
+  imports: [FormsModule, DiseaseSuggestionsComponent, CurationStatusComponent],
   templateUrl: './cnv-panel.component.html',
   styleUrl: './cnv-panel.component.scss'
 })
@@ -143,6 +144,11 @@ export class CnvPanelComponent {
     } else {
       this.newDiseaseId = this.completion.other(known, from, this.newDiseaseLabel, this.newDiseaseId);
     }
+  }
+
+  setCurationStatus(change: { finished?: boolean; rejection?: string }): void {
+    const curation = this.curation();
+    if (curation) this.storeCuration({ ...curation, ...change });
   }
 
   async addDisease(): Promise<void> {

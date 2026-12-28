@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { NotificationService } from 'ng-hpo-uikit';
 import { RepeatCuration, RepeatVariant } from '../models/curation';
 import { CurationService } from '../services/curation-service';
+import { CurationStatusComponent } from '../curation-status/curation-status.component';
 import { parsePmids } from '../pmids/pmids';
 import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
 import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
@@ -12,7 +13,7 @@ import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-sugg
 @Component({
   selector: 'app-repeat-panel',
   standalone: true,
-  imports: [FormsModule, DiseaseSuggestionsComponent],
+  imports: [FormsModule, DiseaseSuggestionsComponent, CurationStatusComponent],
   templateUrl: './repeat-panel.component.html',
   styleUrl: './repeat-panel.component.scss'
 })
@@ -80,6 +81,11 @@ export class RepeatPanelComponent {
     } else {
       this.newDiseaseId = this.completion.other(known, from, this.newDiseaseLabel, this.newDiseaseId);
     }
+  }
+
+  setCurationStatus(change: { finished?: boolean; rejection?: string }): void {
+    const curation = this.curation();
+    if (curation) this.change(change);
   }
 
   async addDisease(): Promise<void> {

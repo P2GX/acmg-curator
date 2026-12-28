@@ -64,6 +64,12 @@ pub struct CopyNumberVariant {
 pub struct CnvCuration {
     pub disease_id: String,
     pub disease_label: String,
+    /// The curator has completed this curation
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finished: bool,
+    /// Why the curator rejects it, whatever the classification; empty if not rejected
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rejection: String,
     /// Keyed by the criterion code of the standard, such as "2A"
     #[serde(default)]
     pub evidence: BTreeMap<String, CnvEvidence>,

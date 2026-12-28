@@ -9,6 +9,7 @@ import { RepeatPanelComponent } from '../repeat-panel/repeat-panel.component';
 import { ResultsTableComponent } from '../results-table/results-table.component';
 import { CurationService } from '../services/curation-service';
 import { compareHgvs, matchingGenes } from './variant-order';
+import { parsePmids } from '../pmids/pmids';
 
 @Component({
   selector: 'app-variant-entry',
@@ -22,13 +23,19 @@ export class VariantEntryComponent {
   private notificationService = inject(NotificationService);
 
   readonly showResults = signal(false);
+  rejectedGene = '';
+  rejectedDescription = '';
+  rejectedReason = '';
+  rejectedPmids = '';
   symbol = '';
   transcript = '';
   allele = '';
   repeat = '';
   /** What is typed in the gene field; the lists show only matching genes */
   readonly geneFilter = signal('');
-  private readonly shownGenes = computed(() => matchingGenes(this.knownGenes(), this.geneFilter()));
+  private readonly shownGenes = computed(() => matchingGenes(
+    [...new Set([...this.knownGenes(), ...(this.curation.file().rejectedEntries ?? []).map(e => e.gene)])],
+    this.geneFilter()));
   readonly repeats = computed(() => this.shown(this.curation.file().repeatVariants ?? [], v => v.gene)
     .sort((a, b) => a.gene.localeCompare(b.gene) || compareHgvs(a.hgvs, b.hgvs)));
   readonly selectedRepeat = computed(() =>
@@ -63,11 +70,14 @@ export class VariantEntryComponent {
   readonly variants = computed(() => this.shown(this.curation.file().variants, v => v.variant.symbol)
     .sort((a, b) => a.variant.symbol.localeCompare(b.variant.symbol)
       || compareHgvs(a.variant.hgvs, b.variant.hgvs)));
+  readonly rejected = computed(() => this.shown(this.curation.file().rejectedEntries ?? [], e => e.gene));
   /** Variants of other genes that the filter leaves out */
   readonly hidden = computed(() => {
     const file = this.curation.file();
-    const total = file.variants.length + (file.copyNumberVariants?.length ?? 0) + (file.repeatVariants?.length ?? 0);
-    return total - this.variants().length - this.copyNumberVariants().length - this.repeats().length;
+    const total = file.variants.length + (file.copyNumberVariants?.length ?? 0) + (file.repeatVariants?.length ?? 0)
+      + (file.rejectedEntries?.length ?? 0);
+    return total - this.variants().length - this.copyNumberVariants().length - this.repeats().length
+      - this.rejected().length;
   });
   readonly selected = computed(() =>
     this.variants().find(v => v.variant.variantKey === this.curation.selectedKey()));
@@ -160,6 +170,25 @@ export class VariantEntryComponent {
 
   removeCnv(key: string): Promise<void> {
     return this.run(() => this.curation.removeCnv(key));
+  }
+
+  addRejected(): Promise<void> {
+    return this.run(async () => {
+      const pmids = parsePmids(this.rejectedPmids);
+      if (!pmids) throw new Error('PMIDs must be numbers, separated by commas');
+      const typed = (this.rejectedGene || this.symbol).trim();
+      const known = this.knownGenes().find(g => g.toUpperCase() === typed.toUpperCase());
+      await this.curation.addRejected({
+        gene: known ?? typed,
+        description: this.rejectedDescription.trim(),
+        reason: this.rejectedReason.trim(),
+        pmids,
+        curatorOrcid: localStorage.getItem('acmg-curator.orcid') ?? '',
+        date: new Date().toLocaleDateString('sv-SE')
+      });
+      this.rejectedGene = this.rejectedDescription = this.rejectedReason = this.rejectedPmids = '';
+      this.notificationService.showSuccess('Added to the rejected log');
+    });
   }
 
   openFile(): Promise<void> {

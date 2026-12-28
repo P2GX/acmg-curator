@@ -97,6 +97,12 @@ pub struct RepeatVariant {
 pub struct RepeatCuration {
     pub disease_id: String,
     pub disease_label: String,
+    /// The curator has completed this curation
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finished: bool,
+    /// Why the curator rejects it, whatever the classification; empty if not rejected
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rejection: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub comment: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

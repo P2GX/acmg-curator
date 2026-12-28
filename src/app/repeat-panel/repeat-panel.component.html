@@ -67,6 +67,7 @@
         <label>PMIDs (optional)
             <input #pmids [value]="current.pmids?.join(', ') ?? ''" (change)="setPmids(pmids.value)" />
         </label>
+        <app-curation-status [value]="current" (changed)="setCurationStatus($event)"></app-curation-status>
     }
 } @else {
     <p class="muted">Add a disease to classify the repeat size.</p>

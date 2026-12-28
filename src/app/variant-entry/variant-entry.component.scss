@@ -108,3 +108,18 @@ input.short {
     margin-top: 0.5rem;
   }
 }
+
+.rejected {
+  summary {
+    cursor: pointer;
+    font-size: 0.875rem;
+  }
+
+  form {
+    margin-top: 0.75rem;
+  }
+
+  .reason {
+    flex: 1;
+  }
+}

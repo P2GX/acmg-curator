@@ -1,7 +1,7 @@
 import { inject, Injectable, signal, computed } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
-import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, GeneValidity, ValidityAssertion, ValidityEntry, RepeatRanges, RepeatVariant, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
+import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, RejectedEntry, GeneValidity, ValidityAssertion, ValidityEntry, RepeatRanges, RepeatVariant, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
 import { knownDiseases } from '../disease-suggestions/disease-completion';
 import { UnsavedChangesService } from './unsaved-changes-service';
 
@@ -48,6 +48,19 @@ export class CurationService {
   }
 
   /** Returns false if the curator cancelled. */
+  async addRejected(entry: RejectedEntry): Promise<void> {
+    await this.replaceFile(invoke<CurationFile>('add_rejected', { entry }));
+  }
+
+  async removeRejected(index: number): Promise<void> {
+    const confirmed = await ask('Remove this entry from the rejected log?', {
+      title: 'Remove entry',
+      kind: 'warning'
+    });
+    if (!confirmed) return;
+    await this.replaceFile(invoke<CurationFile>('remove_rejected', { index }));
+  }
+
   /** False if the curator cancelled */
   async exportTsv(content: string): Promise<boolean> {
     const path = await save({ filters: [{ name: 'TSV', extensions: ['tsv'] }], defaultPath: 'curation.tsv' });

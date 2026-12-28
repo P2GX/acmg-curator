@@ -2,26 +2,41 @@
     <p class="actions">
         <button type="button" class="btn-secondary" (click)="exportTsv()">Export TSV</button>
     </p>
-    <div class="scroll">
-        <table>
-            <thead>
-                <tr>
-                    @for (column of columns; track column.key) {
-                        <th scope="col">{{ column.title }}</th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @for (row of rows(); track $index) {
+    @for (section of sections(); track section.title) {
+        <h2>{{ section.title }} ({{ section.rows.length }})</h2>
+        <div class="scroll">
+            <table>
+                <thead>
                     <tr>
                         @for (column of columns; track column.key) {
-                            <td [class]="column.key">{{ row[column.key] }}</td>
+                            <th scope="col">{{ column.title }}</th>
                         }
                     </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @for (row of section.rows; track $index) {
+                        <tr>
+                            @for (column of columns; track column.key) {
+                                <td [class]="column.key">{{ row[column.key] }}</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 } @else {
     <p>No variants to show.</p>
+}
+
+@if (rejected().length) {
+    <h2>Rejected before curation</h2>
+    <ul>
+        @for (entry of rejected(); track entry) {
+            <li>
+                <strong>{{ entry.gene }}</strong> {{ entry.description }}: {{ entry.reason }}
+                <button type="button" class="remove" (click)="remove(entry)">Remove</button>
+            </li>
+        }
+    </ul>
 }

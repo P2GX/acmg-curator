@@ -28,6 +28,9 @@ pub struct CurationFile {
     pub copy_number_variants: Vec<CopyNumberVariant>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub repeat_variants: Vec<RepeatVariant>,
+    /// Variants that were dropped before they could be curated
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rejected_entries: Vec<RejectedEntry>,
     /// At most one for each gene and disease
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub repeat_ranges: Vec<RepeatRanges>,
@@ -39,6 +42,31 @@ pub struct CurationFile {
     pub specifications: BTreeMap<String, Specification>,
 }
 
+/// A variant that did not get as far as a curation, and why
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RejectedEntry {
+    pub gene: String,
+    /// The variant as the publication gives it
+    pub description: String,
+    pub reason: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pmids: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub curator_orcid: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub date: String,
+}
+
+impl RejectedEntry {
+    pub fn validate(&self) -> Result<(), String> {
+        if [&self.gene, &self.description, &self.reason].iter().any(|t| t.trim().is_empty()) {
+            return Err("Give the gene, the variant and the reason".to_string());
+        }
+        Ok(())
+    }
+}
+
 impl Default for CurationFile {
     fn default() -> Self {
         Self {
@@ -48,6 +76,7 @@ impl Default for CurationFile {
             copy_number_variants: Vec::new(),
             repeat_variants: Vec::new(),
             repeat_ranges: Vec::new(),
+            rejected_entries: Vec::new(),
             frequency_rules: Vec::new(),
             specifications: BTreeMap::new(),
         }
@@ -84,6 +113,12 @@ pub struct CuratedVariant {
 pub struct Curation {
     pub disease_id: String,
     pub disease_label: String,
+    /// The curator has completed this curation
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finished: bool,
+    /// Why the curator rejects it, whatever the classification; empty if not rejected
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rejection: String,
     /// A missing criterion has not been evaluated yet
     #[serde(default)]
     pub criteria: BTreeMap<Criterion, Evaluation>,

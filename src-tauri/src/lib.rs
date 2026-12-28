@@ -19,7 +19,7 @@ use std::sync::{Mutex, MutexGuard};
 use cnv::{CnvCriterion, CnvKind, Coordinates, CopyNumberVariant};
 use dosage::DosageLookup;
 use ga4ghphetools::dto::hgvs_variant::HgvsVariant;
-use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene};
+use model::{Criterion, CuratedVariant, Curation, CurationFile, Evaluation, Gene, RejectedEntry};
 use rarity::FrequencyRule;
 use validity::{GeneValidity, ValidityAssertion};
 use repeat::{RepeatRanges, RepeatVariant};
@@ -62,6 +62,23 @@ fn open_curation(path: String, state: State<'_, AppState>) -> Result<CurationFil
 #[tauri::command]
 fn save_curation(path: String, state: State<'_, AppState>) -> Result<(), String> {
     storage::write(&path, &*state.file()?)
+}
+
+#[tauri::command]
+fn add_rejected(entry: RejectedEntry, state: State<'_, AppState>) -> Result<CurationFile, String> {
+    entry.validate()?;
+    let mut file = state.file()?;
+    file.rejected_entries.push(entry);
+    Ok(file.clone())
+}
+
+#[tauri::command]
+fn remove_rejected(index: usize, state: State<'_, AppState>) -> Result<CurationFile, String> {
+    let mut file = state.file()?;
+    if index < file.rejected_entries.len() {
+        file.rejected_entries.remove(index);
+    }
+    Ok(file.clone())
 }
 
 /// Write the results table to a file the curator chose.
@@ -473,6 +490,8 @@ pub fn run() {
             fetch_dosage,
             fetch_validity,
             export_tsv,
+            add_rejected,
+            remove_rejected,
             confirm_validity,
             remove_validity,
             add_repeat,

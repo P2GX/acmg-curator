@@ -149,6 +149,7 @@
             <textarea #overall rows="3" [value]="current.comment ?? ''"
                 (input)="setComment(overall.value)"></textarea>
         </label>
+        <app-curation-status [value]="current" (changed)="setCurationStatus($event)"></app-curation-status>
     }
 
     <div class="steps">

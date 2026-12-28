@@ -15,7 +15,8 @@
 }
 
 @if (showResults()) {
-    <app-results-table [variants]="variants()" [cnvs]="copyNumberVariants()" [repeats]="repeats()"></app-results-table>
+    <app-results-table [variants]="variants()" [cnvs]="copyNumberVariants()" [repeats]="repeats()"
+        [rejected]="rejected()"></app-results-table>
 } @else {
     <div class="card">
         <form (ngSubmit)="lookupGene()">
@@ -126,6 +127,24 @@
             <p class="gene">Working …</p>
         }
     </div>
+
+    <details class="card rejected">
+        <summary>Log a variant that you reject without curating it</summary>
+        <form (ngSubmit)="addRejected()">
+            <label>Gene
+                <input name="rejectedGene" [placeholder]="symbol" autocomplete="off" [(ngModel)]="rejectedGene" />
+            </label>
+            <label>Variant as published
+                <input name="rejectedDescription" autocomplete="off" spellcheck="false" [(ngModel)]="rejectedDescription" />
+            </label>
+            <label>PMIDs (optional) <input name="rejectedPmids" [(ngModel)]="rejectedPmids" /></label>
+            <label class="reason">Reason <input name="rejectedReason" [(ngModel)]="rejectedReason" /></label>
+            <button type="submit" class="btn-secondary"
+                [disabled]="busy() || !(rejectedGene || symbol).trim() || !rejectedDescription.trim() || !rejectedReason.trim()">
+                Add to log
+            </button>
+        </form>
+    </details>
 
     @if (variants().length) {
         <table class="card">

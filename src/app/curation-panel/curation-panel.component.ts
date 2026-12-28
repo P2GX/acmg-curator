@@ -8,6 +8,7 @@ import { EvidenceComponent } from '../evidence/evidence.component';
 import { SpecificationComponent } from '../specification/specification.component';
 import { RarityComponent } from '../rarity/rarity.component';
 import { CurationService } from '../services/curation-service';
+import { CurationStatusComponent } from '../curation-status/curation-status.component';
 import { parsePmids } from '../pmids/pmids';
 import { DiseaseCompletion, KnownDisease } from '../disease-suggestions/disease-completion';
 import { DiseaseSuggestionsComponent } from '../disease-suggestions/disease-suggestions.component';
@@ -34,7 +35,7 @@ interface StatusOption {
 @Component({
   selector: 'app-curation-panel',
   standalone: true,
-  imports: [FormsModule, EvidenceComponent, RarityComponent, SpecificationComponent, DiseaseSuggestionsComponent],
+  imports: [FormsModule, EvidenceComponent, RarityComponent, SpecificationComponent, DiseaseSuggestionsComponent, CurationStatusComponent],
   templateUrl: './curation-panel.component.html',
   styleUrl: './curation-panel.component.scss'
 })
@@ -145,6 +146,11 @@ export class CurationPanelComponent {
     } else {
       this.newDiseaseId = this.completion.other(known, from, this.newDiseaseLabel, this.newDiseaseId);
     }
+  }
+
+  setCurationStatus(change: { finished?: boolean; rejection?: string }): void {
+    const curation = this.curation();
+    if (curation) this.store({ ...curation, ...change });
   }
 
   async addDisease(): Promise<void> {

@@ -1,9 +1,14 @@
 /** One row of the results table for each variant and disease. */
 import type {
-  CopyNumberVariant, CuratedVariant, Curation, Gene, RepeatVariant, ValidityAssertion
+  CopyNumberVariant, CuratedVariant, Curation, Gene, RejectedEntry, RepeatVariant, ValidityAssertion
 } from '../models/curation';
 
+/** 'finished' curations are P or LP (for repeats also reduced penetrance) */
+export type RowStatus = 'finished' | 'in progress' | 'not P/LP' | 'rejected';
+
 export interface ResultRow {
+  status: RowStatus;
+  reason: string;
   gene: string;
   hgncId: string;
   transcript: string;
@@ -41,6 +46,17 @@ const prefixIndex = (code: string) => PREFIXES.indexOf(code.replace(/\d+$/, ''))
 const byCode = (a: string, b: string) =>
   prefixIndex(a) - prefixIndex(b) || a.localeCompare(b, undefined, { numeric: true });
 
+const ACCEPTED = ['P', 'LP', 'Reduced penetrance'];
+
+export function rowStatus(finished: boolean, rejection: string, assessment: string): RowStatus {
+  if (rejection.trim()) return 'rejected';
+  if (!finished) return 'in progress';
+  return ACCEPTED.includes(assessment) ? 'finished' : 'not P/LP';
+}
+
+/** Rows that belong in the Not P/LP and rejected section */
+export const isSetAside = (row: ResultRow) => row.status === 'not P/LP' || row.status === 'rejected';
+
 /** Criteria that are met; the strength is named only where it was changed, e.g. PM2_Supporting */
 export function metCriteria(criteria: Curation['criteria']): string {
   return Object.keys(criteria).sort(byCode).flatMap(code => {
@@ -71,13 +87,15 @@ function clinvarText(entry: CuratedVariant): string {
 interface AnyCuration {
   diseaseId: string;
   diseaseLabel: string;
+  finished?: boolean;
+  rejection?: string;
   comment?: string;
   curatorOrcid?: string;
   date?: string;
 }
 
 type Variant = Omit<ResultRow,
-  'criteria' | 'assessment' | 'points' | 'disease' | 'validity' | 'pmids' | 'comment' | 'curator' | 'date'>;
+  'status' | 'reason' | 'criteria' | 'assessment' | 'points' | 'disease' | 'validity' | 'pmids' | 'comment' | 'curator' | 'date'>;
 type Result = Pick<ResultRow, 'criteria' | 'assessment' | 'points'> & { pmids: string[] };
 
 /** A variant without a curation still gets a row */
@@ -87,7 +105,7 @@ function expand<C extends AnyCuration>(
   const assertions = gene?.validityAssertions ?? [];
   if (!curations.length) {
     return [{
-      ...variant, criteria: '', assessment: 'not evaluated', points: '', disease: '',
+      ...variant, status: 'in progress', reason: '', criteria: '', assessment: 'not evaluated', points: '', disease: '',
       validity: validityText(assertions, ''), pmids: '', comment: '', curator: '', date: ''
     }];
   }
@@ -96,6 +114,8 @@ function expand<C extends AnyCuration>(
     return {
       ...variant,
       ...found,
+      status: rowStatus(curation.finished ?? false, curation.rejection ?? '', found.assessment),
+      reason: curation.rejection?.trim() ?? '',
       pmids: [...new Set(found.pmids)].join(';'),
       disease: `${curation.diseaseLabel} (${curation.diseaseId})`,
       validity: validityText(assertions, curation.diseaseId),
@@ -110,7 +130,8 @@ export function resultRows(
   genes: Record<string, Gene>,
   variants: CuratedVariant[],
   cnvs: CopyNumberVariant[],
-  repeats: RepeatVariant[]
+  repeats: RepeatVariant[],
+  rejected: RejectedEntry[] = []
 ): ResultRow[] {
   const small = variants.flatMap(entry => {
     const v = entry.variant;
@@ -150,11 +171,19 @@ export function resultRows(
     pmids: c.pmids ?? []
   })));
   // stable, so the order by position within each kind of variant is kept
-  return [...small, ...copyNumber, ...expansions].sort((a, b) => a.gene.localeCompare(b.gene));
+  const logged: ResultRow[] = rejected.map(entry => ({
+    status: 'rejected', reason: entry.reason, gene: entry.gene, hgncId: genes[entry.gene]?.hgncId ?? '',
+    transcript: '', variant: entry.description, protein: '', genomic: '', type: 'not curated',
+    criteria: '', assessment: '', points: '', clinvar: '', disease: '', validity: '',
+    pmids: (entry.pmids ?? []).join(';'), comment: '', curator: entry.curatorOrcid ?? '', date: entry.date ?? ''
+  }));
+  return [...small, ...copyNumber, ...expansions, ...logged].sort((a, b) => a.gene.localeCompare(b.gene));
 }
 
 export const COLUMNS: { key: keyof ResultRow; title: string }[] = [
   { key: 'gene', title: 'Gene' },
+  { key: 'status', title: 'Status' },
+  { key: 'reason', title: 'Reason for rejecting' },
   { key: 'hgncId', title: 'HGNC ID' },
   { key: 'transcript', title: 'Transcript' },
   { key: 'variant', title: 'Variant' },

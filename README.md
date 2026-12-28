@@ -115,6 +115,15 @@ shown.
 - ClinGen identifies diseases with MONDO. If a curation uses another ID, such as
   OMIM, all stored assertions of the gene are listed; check which one applies.
 
+### Variants that are set aside
+
+Tick **Curation finished** when a curation is complete. Finished curations that
+are not pathogenic or likely pathogenic (for repeats, also not reduced
+penetrance) are listed under **Not P/LP and rejected**, as are curations for
+which you give a reason for rejecting. Variants you drop without curating them,
+for example because the published description cannot be interpreted, go into
+the rejected log with their reason.
+
 ## The curation file
 
 The JSON file holds the genes, variants, curations, frequency thresholds, repeat

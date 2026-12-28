@@ -52,3 +52,25 @@ td.assessment {
 .actions {
   margin: 0 0 0.5rem;
 }
+
+h2 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+td.reason {
+  white-space: normal;
+  min-width: 12rem;
+}
+
+ul {
+  font-size: 0.875rem;
+}
+
+.remove {
+  margin-left: 0.5rem;
+  border: none;
+  background: none;
+  color: #b91c1c;
+  cursor: pointer;
+}

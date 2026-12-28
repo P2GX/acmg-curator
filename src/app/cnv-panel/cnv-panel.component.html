@@ -141,6 +141,7 @@
         <label class="overall">Overall comment
             <textarea #overall rows="3" [value]="current.comment ?? ''" (input)="setComment(overall.value)"></textarea>
         </label>
+        <app-curation-status [value]="current" (changed)="setCurationStatus($event)"></app-curation-status>
     }
 } @else {
     <p class="muted">Add a disease to start the scoring.</p>

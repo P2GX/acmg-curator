@@ -95,6 +95,8 @@ export interface CnvEvidence {
 export interface CnvCuration {
   diseaseId: string;
   diseaseLabel: string;
+  finished?: boolean;
+  rejection?: string;
   evidence: Record<string, CnvEvidence>;
   comment?: string;
   curatorOrcid?: string;
@@ -141,6 +143,8 @@ export interface RepeatRanges {
 export interface RepeatCuration {
   diseaseId: string;
   diseaseLabel: string;
+  finished?: boolean;
+  rejection?: string;
   comment?: string;
   pmids?: string[];
   curatorOrcid?: string;
@@ -162,7 +166,18 @@ export interface RepeatVariant {
   curations: RepeatCuration[];
 }
 
+/** A variant that was dropped before it could be curated */
+export interface RejectedEntry {
+  gene: string;
+  description: string;
+  reason: string;
+  pmids?: string[];
+  curatorOrcid?: string;
+  date?: string;
+}
+
 export interface CurationFile {
+  rejectedEntries?: RejectedEntry[];
   repeatVariants?: RepeatVariant[];
   repeatRanges?: RepeatRanges[];
   copyNumberVariants?: CopyNumberVariant[];
@@ -186,6 +201,8 @@ export interface Evaluation {
 export interface Curation {
   diseaseId: string;
   diseaseLabel: string;
+  finished?: boolean;
+  rejection?: string;
   criteria: Record<string, Evaluation>;
   comment?: string;
   curatorOrcid?: string;
