@@ -50,6 +50,8 @@ export class CnvPanelComponent {
   /** the region the curator is about to assume */
   readonly pending = signal<DosageEntry | null>(null);
   reason = '';
+  readonly editingLabel = signal(false);
+  labelDraft = '';
   newDiseaseId = '';
   newDiseaseLabel = '';
   private completion = new DiseaseCompletion();
@@ -85,6 +87,20 @@ export class CnvPanelComponent {
         .then(list => this.criteria.set(list))
         .catch(error => this.showError(error));
     });
+  }
+
+  editLabel(): void {
+    this.labelDraft = this.entry().variant.label;
+    this.editingLabel.set(true);
+  }
+
+  async saveLabel(): Promise<void> {
+    try {
+      await this.service.renameCnv(this.entry().variant.variantKey, this.labelDraft);
+      this.editingLabel.set(false);
+    } catch (error: unknown) {
+      this.showError(error);
+    }
   }
 
   score(entry: DosageEntry): string {

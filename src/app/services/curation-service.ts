@@ -1,5 +1,5 @@
 import { inject, Injectable, signal, computed } from '@angular/core';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { CnvCriterion, CnvKind, Coordinates, CopyNumberVariant, Curation, CurationFile, DosageLookup, RejectedEntry, GeneValidity, ValidityAssertion, ValidityEntry, RepeatRanges, RepeatVariant, Evidence, FrequencyRule, Gene, PanelSummary, Thresholds, Verdict } from '../models/curation';
 import { knownDiseases } from '../disease-suggestions/disease-completion';
@@ -39,7 +39,18 @@ export class CurationService {
     }
     const path = await open({ multiple: false, filters: FILTERS });
     if (!path) return;
-    this.file.set(await invoke<CurationFile>('open_curation', { path }));
+    this.show(path, await invoke<CurationFile>('open_curation', { path }));
+  }
+
+  /** At startup, reopen the file used last time, if there was one. */
+  async openLast(): Promise<void> {
+    if (!isTauri() || this.path() || this.unsavedChanges.hasUnsavedChanges()) return;
+    const last = await invoke<[string, CurationFile] | null>('open_last_curation');
+    if (last) this.show(...last);
+  }
+
+  private show(path: string, file: CurationFile): void {
+    this.file.set(file);
     this.path.set(path);
     this.selectedKey.set('');
     this.selectedCnvKey.set('');
@@ -210,6 +221,13 @@ export class CurationService {
         verdict: stored.curations.find(s => s.diseaseId === c.diseaseId)?.verdict
       }))
     }));
+  }
+
+  /** Changes the label only once the Rust side has accepted it. */
+  async renameCnv(key: string, label: string): Promise<void> {
+    const stored = await invoke<CopyNumberVariant>('rename_cnv', { key, label });
+    this.setCnv(key, current => ({ ...current, variant: stored.variant }));
+    this.unsavedChanges.markDirty();
   }
 
   fetchDosage(symbol: string): Promise<DosageLookup> {

@@ -83,6 +83,10 @@ export class VariantEntryComponent {
     this.variants().find(v => v.variant.variantKey === this.curation.selectedKey()));
   readonly knownGenes = computed(() => Object.keys(this.curation.file().genes));
 
+  constructor() {
+    this.run(() => this.curation.openLast());
+  }
+
   showAllGenes(): void {
     this.symbol = '';
     this.onSymbolChange();

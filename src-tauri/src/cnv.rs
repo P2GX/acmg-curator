@@ -320,6 +320,48 @@ pub fn new_variant(
     )
 }
 
+/// The entry of the same gene and type with this label, ignoring case and
+/// punctuation, as MGD Reviewer does when it matches labels.
+pub fn called<'a>(
+    variants: impl IntoIterator<Item = &'a CopyNumberVariant>,
+    gene: &str,
+    kind: CnvKind,
+    label: &str,
+) -> Option<&'a CopyNumberVariant> {
+    let plain = |text: &str| -> String {
+        text.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
+    };
+    variants.into_iter().find(|v| {
+        v.kind == kind && v.variant.gene_symbol() == gene && plain(v.variant.label()) == plain(label)
+    })
+}
+
+/// Change how a variant is described. Its key stays, as it identifies the entry.
+pub fn rename(
+    variants: &mut [CopyNumberVariant],
+    key: &str,
+    label: &str,
+) -> Result<CopyNumberVariant, String> {
+    let label = label.trim();
+    if label.is_empty() {
+        return Err("The label must not be empty".to_string());
+    }
+    let index = variants
+        .iter()
+        .position(|v| v.variant.variant_key() == key)
+        .ok_or("The variant is no longer in the file")?;
+    let entry = &variants[index];
+    let others = variants.iter().filter(|v| v.variant.variant_key() != key);
+    if called(others, entry.variant.gene_symbol(), entry.kind, label).is_some() {
+        return Err(format!("Another variant is already called \"{label}\""));
+    }
+    // the fields of StructuralVariant are private, so change the label through JSON
+    let mut json = serde_json::to_value(&entry.variant).map_err(|e| e.to_string())?;
+    json["label"] = label.into();
+    variants[index].variant = serde_json::from_value(json).map_err(|e| e.to_string())?;
+    Ok(variants[index].clone())
+}
+
 /// Check the curations and calculate their verdicts.
 pub fn finish(variant: &mut CopyNumberVariant) -> Result<(), String> {
     for curation in &mut variant.curations {
@@ -408,6 +450,34 @@ mod tests {
         std::fs::remove_file(path).unwrap();
         let verdict = read.copy_number_variants[0].curations[0].verdict.unwrap();
         assert_eq!(verdict.classification, Classification::Pathogenic);
+    }
+
+    #[test]
+    fn renames_and_keeps_the_key() {
+        let entry = |description: &str| CopyNumberVariant {
+            variant: new_variant(
+                description, "PMP22", "HGNC:9118", "NM_000304.4",
+                CnvKind::Duplication, String::new(),
+            )
+            .unwrap(),
+            kind: CnvKind::Duplication,
+            coordinates: None,
+            assumed_region: None,
+            dosage: None,
+            clinvar_id: String::new(),
+            curations: Vec::new(),
+        };
+        let mut variants = [entry("duplication of the PMP-22 gene"), entry("1.5 Mb duplication")];
+        let key = variants[0].variant.variant_key().to_string();
+        let renamed = rename(&mut variants, &key, " PMP22 duplication ").unwrap();
+        assert_eq!(renamed.variant.label(), "PMP22 duplication");
+        assert_eq!(variants[0].variant.label(), "PMP22 duplication");
+        assert_eq!(renamed.variant.variant_key(), key);
+        assert!(rename(&mut variants, &key, "  ").is_err());
+        assert!(rename(&mut variants, &key, "1.5-Mb Duplication").is_err());
+        assert!(rename(&mut variants, "missing", "x").is_err());
+        // a change of punctuation only is not a clash with itself
+        assert!(rename(&mut variants, &key, "PMP-22 duplication").is_ok());
     }
 
     #[test]

@@ -1,5 +1,18 @@
-<h2>{{ entry().variant.geneSymbol }} {{ isGain() ? 'duplication' : 'deletion' }}: {{ entry().variant.label }}</h2>
+@if (editingLabel()) {
+    <form (ngSubmit)="saveLabel()">
+        <label class="wide">Variant label
+            <input name="label" autocomplete="off" [(ngModel)]="labelDraft" (keydown.escape)="editingLabel.set(false)" />
+        </label>
+        <button type="submit" class="btn-primary" [disabled]="!labelDraft.trim()">Apply</button>
+        <button type="button" class="btn-outline-cancel" (click)="editingLabel.set(false)">Cancel</button>
+    </form>
+} @else {
+    <h2>{{ entry().variant.label }}
+        <button type="button" class="link" (click)="editLabel()">Edit label</button>
+    </h2>
+}
 <p class="muted">
+    {{ entry().variant.geneSymbol }} {{ isGain() ? 'duplication' : 'deletion' }} ·
     @if (entry().coordinates; as c) {
         GRCh38 {{ c.chr }}:{{ c.start }}-{{ c.end }}
     } @else {

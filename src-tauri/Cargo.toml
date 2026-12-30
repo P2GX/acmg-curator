@@ -1,6 +1,6 @@
 [package]
 name = "acmg-curator"
-version = "0.2.4"
+version = "0.2.5"
 description = "Curate variants with ACMG criteria"
 authors = ["Peter N Robinson"]
 edition = "2021"

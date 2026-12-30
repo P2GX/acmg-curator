@@ -8,12 +8,14 @@ mod omim;
 mod rarity;
 mod repeat;
 mod scoring;
+mod settings;
 mod specification;
 mod suggestions;
 mod validity;
 mod storage;
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use cnv::{CnvCriterion, CnvKind, Coordinates, CopyNumberVariant};
@@ -26,7 +28,7 @@ use repeat::{RepeatRanges, RepeatVariant};
 use scoring::{Assessment, Verdict};
 use specification::{PanelSummary, Thresholds};
 use suggestions::SuggestionSet;
-use tauri::{Emitter, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 /// The curation file that is being edited.
 #[derive(Default)]
@@ -52,16 +54,50 @@ fn validate(gene: &Gene, transcript: &str, allele: &str) -> Result<HgvsVariant, 
     Ok(variant)
 }
 
-#[tauri::command]
-fn open_curation(path: String, state: State<'_, AppState>) -> Result<CurationFile, String> {
-    let file = storage::read(&path)?;
-    *state.file()? = file.clone();
-    Ok(file)
+fn settings_file(app: &AppHandle) -> Result<PathBuf, String> {
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    Ok(home.join(".acmg-curator").join("settings.json"))
+}
+
+/// Note where the curation file is. A failure must not stop the curator's work.
+fn remember(app: &AppHandle, path: &str) {
+    let settings = settings::Settings { curation: path.to_string() };
+    if let Err(e) = settings_file(app).and_then(|file| settings::write(&file, &settings)) {
+        eprintln!("{e}");
+    }
 }
 
 #[tauri::command]
-fn save_curation(path: String, state: State<'_, AppState>) -> Result<(), String> {
-    storage::write(&path, &*state.file()?)
+fn open_curation(path: String, app: AppHandle, state: State<'_, AppState>) -> Result<CurationFile, String> {
+    let file = storage::read(&path)?;
+    *state.file()? = file.clone();
+    remember(&app, &path);
+    Ok(file)
+}
+
+/// Open the file used last time, and return it with its location.
+#[tauri::command]
+fn open_last_curation(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<(String, CurationFile)>, String> {
+    let path = settings::read(&settings_file(&app)?)?.curation;
+    if path.is_empty() {
+        return Ok(None);
+    }
+    if !Path::new(&path).is_file() {
+        return Err(format!("The curation file used last time is not there any more: {path}"));
+    }
+    let file = storage::read(&path)?;
+    *state.file()? = file.clone();
+    Ok(Some((path, file)))
+}
+
+#[tauri::command]
+fn save_curation(path: String, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    storage::write(&path, &*state.file()?)?;
+    remember(&app, &path);
+    Ok(())
 }
 
 #[tauri::command]
@@ -259,8 +295,14 @@ fn add_cnv(
         kind,
         chromosome,
     )?;
-    if file.copy_number_variants.iter().any(|v| v.variant.variant_key() == variant.variant_key()) {
-        return Err("This variant is already in the file".to_string());
+    // a renamed entry keeps its key, so compare the labels too
+    let existing = file
+        .copy_number_variants
+        .iter()
+        .find(|v| v.variant.variant_key() == variant.variant_key())
+        .or_else(|| cnv::called(&file.copy_number_variants, variant.gene_symbol(), kind, description));
+    if let Some(existing) = existing {
+        return Err(format!("This variant is already in the file as \"{}\"", existing.variant.label()));
     }
     file.copy_number_variants.push(CopyNumberVariant {
         variant,
@@ -289,6 +331,11 @@ fn update_cnv(
         .ok_or("The variant is no longer in the file")?;
     *existing = entry.clone();
     Ok(entry)
+}
+
+#[tauri::command]
+fn rename_cnv(key: String, label: String, state: State<'_, AppState>) -> Result<CopyNumberVariant, String> {
+    cnv::rename(&mut state.file()?.copy_number_variants, &key, &label)
 }
 
 #[tauri::command]
@@ -476,6 +523,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             open_curation,
+            open_last_curation,
             save_curation,
             lookup_gene,
             add_variant,
@@ -487,6 +535,7 @@ pub fn run() {
             cnv_criteria,
             add_cnv,
             update_cnv,
+            rename_cnv,
             remove_cnv,
             fetch_dosage,
             fetch_validity,

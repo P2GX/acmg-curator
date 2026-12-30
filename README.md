@@ -131,6 +131,9 @@ The JSON file holds the genes, variants, curations, frequency thresholds, repeat
 size ranges and imported specifications. Verdicts are recalculated from the
 criteria when a file is opened, so editing a verdict by hand has no effect.
 
+The app reopens the curation file used last. Its location is kept in
+`.acmg-curator/settings.json` in your home folder.
+
 ## Online services
 
 The app needs a network connection for lookups. It sends gene symbols,
